@@ -219,8 +219,8 @@ header.top .lead { color: #ccced2; }
   <div>
     <div class="eyebrow">[ Demo · Long-running journeys ] <i></i>
       <span class="nav"><a href="./">Assistant chat</a><a class="on" href="journeys.html">Long-running journeys</a><a href="portal.html">Customer portal</a></span></div>
-    <h1>Three journeys that wait for a person or a timer</h1>
-    <p class="lead">Fraud investigation, upsell analytics, and conversation insights. Start one, answer as the team, and watch the diagram advance.</p>
+    <h1>Four journeys that wait for a person or a timer</h1>
+    <p class="lead">Fraud investigation, upsell analytics, conversation insights, and KYC recheck. Start one, answer as the team, and watch the diagram advance.</p>
     <div class="demo-note">Demo page. Not the official site. Sample data only.</div>
   </div>
 </header>
@@ -321,7 +321,48 @@ function fraudInsights(c, s) {
   return { rec, insights: [`The fraud score is ${s.score}, in the ${s.band} band.`, `The biggest factors are ${top}.`, s.aml.hit ? `The payee account is ${s.age} days old. Flags: ${s.aml.flags.join(', ')}.` : 'AML screening of the payee is clear.'],
     watch: [s.band === 'high' ? 'The case is urgent.' : 'Normal handling time applies.', /scam/.test(c.fraud_type) ? 'Confirm that no codes or passwords were shared.' : 'Confirm that the customer still holds the card.'] };
 }
-const CAPTURE = { fraudKey: 'scam', insightKey: 'churn' };
+
+const isoIn = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+const KYC_CASES = {
+  clean: { label: 'Clean documents, low risk', customer_id: 'NW001', customer: 'Amelia Hughes', email: 'amelia.hughes@example.com', address: '14 Rowan Close, Leeds LS6 2AB', risk: 'low', exp_in: 18,
+    up: { id_type: 'Passport', name_on_id: 'Amelia Hughes', id_expiry: isoIn(1300), poa_type: 'Utility bill', address_on_poa: '14 Rowan Close, Leeds LS6 2AB', poa_issued: isoIn(-21), document_ref: 'UP-1001' } },
+  issues: { label: 'Expired ID and old proof', customer_id: 'NW003', customer: 'Priya Nair', email: 'priya.nair@example.com', address: '8 Cedar Court, Bristol BS8 1TH', risk: 'medium', exp_in: 9,
+    up: { id_type: 'Driving licence', name_on_id: 'Priya Nair-Shah', id_expiry: isoIn(-40), poa_type: 'Bank statement', address_on_poa: 'Flat 3, 22 Mill Lane, Bristol BS1 4DJ', poa_issued: isoIn(-140), document_ref: 'UP-1002' } },
+  pep: { label: 'High risk, screening hit', customer_id: 'NW006', customer: 'Marcus Bell', email: 'marcus.bell@example.com', address: '2 Harbour View, Cardiff CF10 4AA', risk: 'high', exp_in: 14,
+    up: { id_type: 'Passport', name_on_id: 'Marcus Bell', id_expiry: isoIn(900), poa_type: 'Council tax bill', address_on_poa: '2 Harbour View, Cardiff CF10 4AA', poa_issued: isoIn(-35), document_ref: 'UP-1003' } },
+};
+/* Same rules as the Analyse_Documents function in the Artemis workflow. The demo reads the details the customer enters, not the image. */
+function analyseKyc(c, v) {
+  const norm = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const days = (x) => Math.round((Date.parse(x) - Date.now()) / 864e5);
+  let score = 0; const flags = []; const rows = [];
+  const idDays = days(v.id_expiry), poaAge = -days(v.poa_issued);
+  const idOk = ['passport', 'driving licence', 'national id card'].includes(norm(v.id_type));
+  const poaOk = ['utility bill', 'bank statement', 'council tax bill'].includes(norm(v.poa_type));
+  if (idOk) score += 5; else flags.push('ID type is not accepted');
+  rows.push(['ID type accepted', v.id_type, idOk ? 'Pass' : 'Fail']);
+  if (poaOk) score += 5; else flags.push('Proof of address type is not accepted');
+  rows.push(['Proof type accepted', v.poa_type, poaOk ? 'Pass' : 'Fail']);
+  if (idDays > 0) score += 25; else flags.push(`ID expired ${Math.abs(idDays)} days ago`);
+  rows.push(['ID in date', idDays > 0 ? `${idDays} days left` : `Expired ${Math.abs(idDays)} days ago`, idDays > 0 ? 'Pass' : 'Fail']);
+  const rec = norm(c.customer), nm = norm(v.name_on_id), last = rec.split(' ').pop();
+  let nres = 'Fail';
+  if (nm === rec) { score += 25; nres = 'Pass'; } else if (nm.includes(last)) { score += 12; flags.push('Name on the ID differs from the record'); nres = 'Partial'; } else flags.push('Name on the ID does not match the record');
+  rows.push(['Name matches the record', `${v.name_on_id} / ${c.customer}`, nres]);
+  const aok = norm(v.address_on_poa) === norm(c.address);
+  if (aok) score += 20; else flags.push('Address on the proof differs from the record');
+  rows.push(['Address matches the record', v.address_on_poa, aok ? 'Pass' : 'Fail']);
+  if (poaAge <= 90) score += 15; else flags.push(`Proof of address is ${poaAge} days old. The limit is 90`);
+  rows.push(['Proof issued in 90 days', `${poaAge} days old`, poaAge <= 90 ? 'Pass' : 'Fail']);
+  const WATCH = { 'marcus bell': 'Politically exposed person' };
+  const hit = WATCH[rec] || '';
+  if (hit) flags.push(`Screening hit: ${hit}`); else score += 5;
+  rows.push(['Sanctions and PEP screening', hit || 'Clear', hit ? 'Hit' : 'Pass']);
+  const needsComp = c.risk === 'high' || !!hit;
+  const rec_ = hit ? 'approve_and_refer' : score >= 90 ? 'approve' : 'request_more';
+  return { score, flags, rows, hit, needsComp, rec: rec_, idDays, poaAge };
+}
+const CAPTURE = { fraudKey: 'scam', insightKey: 'churn', kycKey: 'clean' };
 
 /* ---------- Workflow definitions: same nodes and edges as the Artemis workflows (v1.0.0). */
 const A = (kind, role, ch) => [kind, role, ch];
@@ -441,6 +482,44 @@ const WF = {
       ['res', 'end_won', 'Accepted', 'Accepted'], ['res', 'end_decl', 'Declined', 'Declined'], ['res', 'end_nr', 'NoReply', 'No reply'],
     ],
   },
+  kyc: {
+    n: 4, artemis: 'NW_KYC_Recheck', ver: 'v1.0.0', title: 'KYC recheck on expiry', who: 'Starts on a daily schedule for KYC records near expiry',
+    summary: 'Finds customers whose KYC expires within 30 days and asks them to upload ID and proof of address. The run reads the documents, checks them against the record and screens the name. An analyst decides. High risk or a screening hit also needs compliance. Then the record updates.',
+    branches: ['A record that expires in more than 30 days ends the run.', 'No upload in 7 days triggers a reminder. No upload in 7 more days restricts the account.', 'An analyst can approve, ask for more documents, or reject with a reason.', 'High risk or a screening hit needs a compliance sign off.', 'The next review date is 1, 2 or 3 years out, by risk rating.'],
+    input: ['customer      NW001', 'sample        pick below', 'window        30 days before expiry'],
+    nodes: [
+      { id: 'start', label: 'Daily run starts', sub: 'Schedule', type: 'start', row: 0, lane: 0, actor: SY() },
+      { id: 'check', label: 'Check the KYC expiry', sub: 'Function: Check_KYC_Expiry', type: 'tool', row: 1, lane: 0, actor: SY() },
+      { id: 'due', label: 'Due in 30 days?', sub: 'Decision', type: 'decision', row: 2, lane: 0 },
+      { id: 'end_notdue', label: 'Not due', sub: 'End', type: 'end', row: 2, lane: 1 },
+      { id: 'notify', label: 'Ask the customer', sub: 'Function: Send_KYC_Request', type: 'tool', row: 3, lane: 0, actor: SY() },
+      { id: 'up1', label: 'Customer uploads', sub: 'Wait up to 7 days', type: 'person', row: 4, lane: 0, actor: P('Customer', 'Portal upload') },
+      { id: 'remind', label: 'Send a reminder', sub: 'Function: Send_Reminder', type: 'tool', row: 5, lane: 1, actor: SY() },
+      { id: 'up2', label: 'Customer uploads', sub: 'Wait 7 more days', type: 'person', row: 6, lane: 1, actor: P('Customer', 'Portal upload') },
+      { id: 'restrict', label: 'Restrict the account', sub: 'Function: Restrict_Account', type: 'tool', row: 7, lane: 2, actor: SY() },
+      { id: 'end_lapsed', label: 'Account restricted', sub: 'End', type: 'end', row: 8, lane: 2 },
+      { id: 'analyse', label: 'Analyse the documents', sub: 'Function: Analyse_Documents', type: 'tool', row: 8, lane: 0, actor: SY() },
+      { id: 'review', label: 'Analyst review', sub: 'Approve, more or reject', type: 'person', row: 9, lane: 0, actor: T('KYC analyst') },
+      { id: 'risk', label: 'High risk or hit?', sub: 'Decision', type: 'decision', row: 10, lane: 0 },
+      { id: 'followup', label: 'Ask for more documents', sub: 'Function: Request_More_Documents', type: 'tool', row: 10, lane: 2, actor: SY() },
+      { id: 'comp', label: 'Compliance sign off', sub: 'Due diligence', type: 'person', row: 11, lane: 1, actor: T('Compliance') },
+      { id: 'end_more', label: 'More documents asked', sub: 'End', type: 'end', row: 11, lane: 2 },
+      { id: 'update', label: 'Update the KYC record', sub: 'Function: Update_KYC_Record', type: 'tool', row: 12, lane: 0, actor: SY() },
+      { id: 'rej', label: 'Send rejection notice', sub: 'Function: Send_Rejection_Notice', type: 'tool', row: 12, lane: 2, actor: SY() },
+      { id: 'audit', label: 'Write the audit log', sub: 'Tool: nw_log_activity', type: 'tool', row: 13, lane: 0, actor: SY() },
+      { id: 'end_rej', label: 'KYC rejected', sub: 'End', type: 'end', row: 13, lane: 2 },
+      { id: 'confirm', label: 'Confirm to the customer', sub: 'Function: Send_Confirmation', type: 'tool', row: 14, lane: 0, actor: SY() },
+      { id: 'end_ok', label: 'KYC verified', sub: 'End', type: 'end', row: 15, lane: 0 },
+    ],
+    edges: [
+      ['start', 'check'], ['check', 'due'], ['due', 'notify', 'yes', 'Within 30 days'], ['due', 'end_notdue', 'else', 'Later'],
+      ['notify', 'up1'], ['up1', 'analyse', 'Uploaded', 'Uploaded'], ['up1', 'remind', 'NoResponse', 'No reply'],
+      ['remind', 'up2'], ['up2', 'analyse', 'Uploaded', 'Uploaded'], ['up2', 'restrict', 'NoResponse', 'No reply'], ['restrict', 'end_lapsed'],
+      ['analyse', 'review'], ['review', 'risk', 'Approve', 'Approve'], ['review', 'followup', 'MoreInfo', 'More'], ['review', 'rej', 'Reject', 'Reject'],
+      ['risk', 'comp', 'yes', 'Yes'], ['risk', 'update', 'else', 'No'], ['comp', 'update', 'Approve', 'Approved'], ['comp', 'rej', 'Reject', 'Rejected'],
+      ['followup', 'end_more'], ['rej', 'end_rej'], ['update', 'audit'], ['audit', 'confirm'], ['confirm', 'end_ok'],
+    ],
+  },
 };
 
 /* ---------- Node behaviour. Each function returns { branch, log, task, timer, out } */
@@ -484,6 +563,7 @@ function scoreCustomers(list, min = 50) {
   return out;
 }
 
+const KYC_FIELDS = (r) => { const u = r.v.c.up; return [{ name: 'id_type', type: 'select', label: 'ID document', options: ['Passport', 'Driving licence', 'National ID card', 'Other'], default: u.id_type }, { name: 'name_on_id', type: 'text', label: 'Name on the ID', default: u.name_on_id }, { name: 'id_expiry', type: 'text', label: 'ID expiry date (YYYY-MM-DD)', default: u.id_expiry }, { name: 'poa_type', type: 'select', label: 'Proof of address', options: ['Utility bill', 'Bank statement', 'Council tax bill', 'Other'], default: u.poa_type }, { name: 'address_on_poa', type: 'text', label: 'Address on the proof', default: u.address_on_poa }, { name: 'poa_issued', type: 'text', label: 'Proof issue date (YYYY-MM-DD)', default: u.poa_issued }, { name: 'document_ref', type: 'text', label: 'Upload reference', default: u.document_ref }]; };
 const LOGIC = {
   fraud: {
     start: () => ({}),
@@ -556,6 +636,32 @@ const LOGIC = {
     end_won: (r) => ({ outcome: `Offer accepted. The customer takes the ${r.v.a.next_product}.` }),
     end_decl: () => ({ outcome: 'Offer declined. The propensity model learns from the reply.' }),
     end_nr: () => ({ outcome: 'No reply in 3 days. The offer closes.' }),
+  },
+  kyc: {
+    start: () => ({}),
+    check: (r) => { const c = KYC_CASES[CAPTURE.kycKey]; r.v.c = c; r.v.days = c.exp_in; r.v.years = c.risk === 'high' ? 1 : c.risk === 'medium' ? 2 : 3; return { log: ['Check_KYC_Expiry', `${c.customer_id}: ${c.exp_in} days to expiry. Risk rating ${c.risk}`] }; },
+    due: (r) => ({ branch: r.v.days <= 30 ? 'yes' : 'else' }),
+    notify: (r) => ({ log: ['Send_KYC_Request', `Email and app message sent to ${r.v.c.email}. Upload by ${isoIn(r.v.days)}`] }),
+    up1: (r) => ({ task: TASK('rm', 'Customer', `Upload your ID and proof of address`, `Hello ${r.v.c.customer}, your identity check expires in ${r.v.days} days. Upload a photo ID and a proof of address from the last 3 months, then enter the details shown on each.`, [['Uploaded', 'Documents uploaded'], ['NoResponse', 'No reply']], KYC_FIELDS(r),
+      { label: 'No upload in 7 days', outcome: 'NoResponse', outcomeLabel: 'No reply', note: 'No upload in 7 days. The run sent a reminder.' }) }),
+    remind: (r) => ({ log: ['Send_Reminder', `Reminder sent by email, app message and SMS to ${r.v.c.email}`] }),
+    up2: (r) => ({ task: TASK('rm', 'Customer', 'Reminder: upload your documents', 'We still need your documents. Without them we may restrict your account in 7 days.', [['Uploaded', 'Documents uploaded'], ['NoResponse', 'No reply']], KYC_FIELDS(r),
+      { label: 'No upload in 7 more days', outcome: 'NoResponse', outcomeLabel: 'No reply', note: 'No upload after the reminder. The run restricted the account.' }) }),
+    restrict: (r) => ({ log: ['Restrict_Account', `Account for ${r.v.c.customer_id} restricted. The branch can lift it on receipt of documents`] }),
+    analyse: (r) => { const a = lastAnswer(r, 'up2')?.values?.id_type ? lastAnswer(r, 'up2') : lastAnswer(r, 'up1'); r.v.docs = a?.values || {}; r.v.an = analyseKyc(r.v.c, r.v.docs); return { log: ['Analyse_Documents', `Match score ${r.v.an.score} of 100. ${r.v.an.flags.length} flags. Recommendation ${r.v.an.rec}`] }; },
+    review: (r) => ({ task: TASK('comp', 'KYC analyst', `KYC review: ${r.v.c.customer_id}`, `Match score ${r.v.an.score} of 100. ${r.v.an.flags.length ? 'Flags: ' + r.v.an.flags.join('; ') + '.' : 'No flags.'} Approve, ask for more documents, or reject. A rejection needs a reason.`, [['Approve', 'Approve'], ['MoreInfo', 'Ask for more documents'], ['Reject', 'Reject', true]], [{ name: 'review_note', type: 'textarea', label: 'Review note' }]) }),
+    risk: (r) => ({ branch: r.v.an.needsComp ? 'yes' : 'else' }),
+    comp: (r) => ({ task: TASK('comp', 'Compliance', `Compliance sign off: ${r.v.c.customer_id}`, `${r.v.c.risk === 'high' ? 'High risk customer.' : ''} ${r.v.an.hit ? 'Screening hit: ' + r.v.an.hit + '.' : ''} Confirm enhanced due diligence before the record updates.`.trim(), [['Approve', 'Approve'], ['Reject', 'Reject', true]], [{ name: 'edd_note', type: 'textarea', label: 'Due diligence note' }]) }),
+    followup: (r) => ({ log: ['Request_More_Documents', `Asked ${r.v.c.customer} to upload a replacement: ${r.v.an.flags.join('; ') || 'no flags'}`] }),
+    rej: (r) => ({ log: ['Send_Rejection_Notice', `Letter and email sent to ${r.v.c.customer}. A colleague follows up`] }),
+    update: (r) => { r.v.newExp = isoIn(r.v.years * 365); return { log: ['Update_KYC_Record', `${r.v.c.customer_id} verified. New expiry ${r.v.newExp}, next review in ${r.v.years} ${r.v.years === 1 ? 'year' : 'years'}`] }; },
+    audit: (r) => ({ log: ['nw_log_activity', `kyc_verified for ${r.v.c.customer_id}. New expiry ${r.v.newExp}`] }),
+    confirm: (r) => ({ log: ['Send_Confirmation', `Confirmation sent to ${r.v.c.email}. Details verified until ${r.v.newExp}`] }),
+    end_ok: (r) => ({ outcome: `KYC verified. ${r.v.c.customer} is verified until ${r.v.newExp}.` }),
+    end_notdue: () => ({ outcome: 'The KYC record is not due. The run ends.' }),
+    end_lapsed: (r) => ({ outcome: `No documents after two requests. The account for ${r.v.c.customer_id} is restricted.` }),
+    end_more: (r) => ({ outcome: `More documents asked. ${r.v.c.customer} uploads again and a new run starts.` }),
+    end_rej: (r) => ({ outcome: `KYC rejected for ${r.v.c.customer_id}. A colleague contacts the customer.` }),
   },
 };
 
@@ -636,7 +742,7 @@ function renderCards() {
     const more = el('div', 'more'); more.append(el('p', null, w.summary));
     const ul = el('ul'); w.branches.forEach((b) => ul.append(el('li', null, b))); more.append(ul);
     const inp = el('div', 'input'); inp.innerHTML = w.input.map((l) => l.replace(/&/g, '&amp;').replace(/</g, '&lt;')).join('<br>'); more.append(inp);
-    const PK = { fraud: { opts: FRAUD_CASES, key: 'fraudKey', label: 'Sample case' }, insights: { opts: SAMPLES, key: 'insightKey', label: 'Sample conversation' } }[k]; if (PK) { const sm = el('div', 'sample'); sm.append(el('label', null, PK.label)); const sel = el('select'); for (const [sk, sv] of Object.entries(PK.opts)) { const op = el('option', null, sv.label); op.value = sk; sel.append(op); } sel.value = CAPTURE[PK.key]; sel.addEventListener('click', (e) => e.stopPropagation()); sel.addEventListener('change', () => { CAPTURE[PK.key] = sel.value; }); sm.append(sel); more.append(sm); }
+    const PK = { fraud: { opts: FRAUD_CASES, key: 'fraudKey', label: 'Sample case' }, insights: { opts: SAMPLES, key: 'insightKey', label: 'Sample conversation' }, kyc: { opts: KYC_CASES, key: 'kycKey', label: 'Sample customer' } }[k]; if (PK) { const sm = el('div', 'sample'); sm.append(el('label', null, PK.label)); const sel = el('select'); for (const [sk, sv] of Object.entries(PK.opts)) { const op = el('option', null, sv.label); op.value = sk; sel.append(op); } sel.value = CAPTURE[PK.key]; sel.addEventListener('click', (e) => e.stopPropagation()); sel.addEventListener('change', () => { CAPTURE[PK.key] = sel.value; }); sm.append(sel); more.append(sm); }
     const r = runs[k]; const btn = el('button', 'btn', r ? 'Start a new run →' : 'Start run →'); btn.type = 'button';
     btn.disabled = Boolean(r && r.status !== 'completed');
     if (btn.disabled) btn.textContent = 'Running…';
@@ -825,6 +931,26 @@ const PACKS = {
     }),
     res: (run) => ({ facts: [['Product', run.v.a.next_product], ['Propensity', String(run.v.a.propensity)]], tables: [], ai: null }),
   },
+  kyc: {
+    up1: (run) => ({ facts: [['Customer', run.v.c.customer], ['KYC expires in', `${run.v.days} days`], ['Request sent to', run.v.c.email], ['Needed', 'Photo ID and a proof of address from the last 3 months']], tables: [], ai: null }),
+    up2: (run) => ({ facts: [['Customer', run.v.c.customer], ['Reminder sent to', run.v.c.email], ['If no reply', 'The account is restricted']], tables: [], ai: null }),
+    review: (run) => {
+      const a = run.v.an;
+      const ai = a.rec === 'approve' ? AI('Approve', 'Approve', 'High', 'Approve. Every check passes and screening is clear.', [`The match score is ${a.score} of 100.`, 'The name and address match the record.', 'Screening shows no hit.'], ['Keep the document reference on file.'], 'Approved. All checks pass and screening is clear.')
+        : a.rec === 'approve_and_refer' ? AI('Approve', 'Approve, then compliance', 'Medium', 'Approve the documents. Compliance must sign off because of the screening hit or risk rating.', [`The match score is ${a.score} of 100.`, a.hit ? `Screening hit: ${a.hit}.` : 'The customer has a high risk rating.', 'The documents themselves pass.'], ['Do not tell the customer about the hit.', 'The record does not update until compliance signs off.'], 'Approved. The documents pass. Compliance reviews the screening result.')
+        : AI('MoreInfo', 'Ask for more documents', a.score >= 50 ? 'Medium' : 'High', `Ask for replacements. ${a.flags.length} checks fail.`, a.flags.map((f) => `${f}.`), ['A rejection needs a written reason.', 'The customer can upload again.'], `More documents needed: ${a.flags.join('; ')}.`);
+      return {
+        facts: [['Customer', `${run.v.c.customer} (${run.v.c.customer_id})`], ['Risk rating', run.v.c.risk], ['Match score', `${a.score} of 100`], ['Screening', a.hit || 'Clear'], ['Upload reference', run.v.docs.document_ref || 'none']],
+        tables: [{ title: 'Document checks', head: ['Check', 'Found', 'Result'], rows: a.rows }, { title: 'KYC record', head: ['Field', 'On file'], rows: [['Name', run.v.c.customer], ['Address', run.v.c.address], ['Risk rating', run.v.c.risk]] }],
+        ai,
+      };
+    },
+    comp: (run) => ({
+      facts: [['Customer', `${run.v.c.customer} (${run.v.c.customer_id})`], ['Risk rating', run.v.c.risk], ['Screening', run.v.an.hit || 'Clear'], ['Analyst', say(lastAnswer(run, 'review'))]],
+      tables: [{ title: 'Document checks', head: ['Check', 'Found', 'Result'], rows: run.v.an.rows }],
+      ai: AI('Approve', 'Approve', 'Medium', 'Approve with enhanced monitoring. The documents pass and the customer is on file.', [run.v.an.hit ? `Screening hit: ${run.v.an.hit}.` : 'The customer has a high risk rating.', 'The source of funds is on file.'], ['Review the account again in 12 months.'], 'Approved. Enhanced monitoring applies and the next review is in 1 year.'),
+    }),
+  },
 };
 
 const said = say;
@@ -903,7 +1029,7 @@ function renderDrawer() {
   for (const f of t.fields || []) {
     const wrap = el('div', 'field'); wrap.append(el('label', null, f.label)); let i;
     if (f.type === 'select') { i = el('select'); (f.options || []).forEach((o) => { const op = el('option', null, o); op.value = o; i.append(op); }); const dflt = pack.ai?.fieldDefaults?.[f.name]; if (dflt) i.value = dflt; } else if (f.type === 'number' || f.type === 'text') { i = el('input'); i.type = f.type; const dflt = pack.ai?.fieldDefaults?.[f.name]; if (dflt) i.value = dflt; } else { i = el('textarea'); }
-    inputs[f.name] = i; if (f.default != null && !i.value) i.value = f.default; wrap.append(i); if (pack.ai?.fieldDefaults?.[f.name]) wrap.append(el('div', 'hint', `Set to the AI suggestion: ${pack.ai.fieldDefaults[f.name]}. Change it if you prefer.`)); dec.append(wrap);
+    inputs[f.name] = i; if (f.default != null && (f.type === 'select' || !i.value)) i.value = f.default; wrap.append(i); if (pack.ai?.fieldDefaults?.[f.name]) wrap.append(el('div', 'hint', `Set to the AI suggestion: ${pack.ai.fieldDefaults[f.name]}. Change it if you prefer.`)); dec.append(wrap);
   }
   const seg = el('div', 'choices'); const warn = el('div', 'override'); warn.style.display = 'none';
   const wrap = el('div', 'field'); wrap.append(el('label', null, 'Comment (required for every decision)'));
