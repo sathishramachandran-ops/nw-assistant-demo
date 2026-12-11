@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Self-service assistant demo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Demo page. Not the official site of any bank. Sample data only. -->
+<style>
+:root { --charcoal:#011546; --black:#011546; --oat:#f3f3f5; --white:#fff; --green:#f9383d; --blue:#2952b2; --ink:#02081e;
+  --g1:#4e5262; --g2:#4e5262; --g3:#80838e; --g4:#9a9ca5; --g5:#ccced2; --g6:#e6e6e8; --g7:#e6e6e8;
+  --sans:Arial,Helvetica,sans-serif; --mono:Arial,Helvetica,sans-serif; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--oat); color: var(--ink); font-family: var(--sans); font-size: 15px; line-height: 1.4; display: flex; flex-direction: column; -webkit-font-smoothing: antialiased; }
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+header.top { padding: 28px 40px 18px; display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: start; flex: none; }
+.eyebrow { font-family: var(--mono); font-weight: 600; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.eyebrow i { width: 9px; height: 9px; background: var(--green); display: inline-block; }
+.nav { display: inline-flex; gap: 6px; margin-left: 18px; }
+.nav a { font-family: var(--mono); font-weight: 600; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; color: var(--black); text-decoration: none; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--g5); background: var(--white); }
+.nav a.on { background: var(--black); color: var(--white); border-color: var(--black); }
+h1 { margin: 10px 0 6px; font-weight: 600; font-size: 40px; letter-spacing: -.025em; line-height: 1.05; }
+.lead { margin: 0; font-size: 17px; color: var(--g1); max-width: 78ch; }
+.wordmark { font-size: 30px; font-weight: 700; letter-spacing: -.5px; color: var(--black); }
+.wordmark b { color: var(--green); }
+.logo { height: 34px; width: auto; display: block; background: transparent; }
+.layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 320px minmax(480px, 1fr) 400px; gap: 16px; padding: 0 40px 12px; }
+.col { display: flex; flex-direction: column; min-height: 0; }
+* { scrollbar-width: thin; scrollbar-color: #ccced2 transparent; }
+.col-head { height: 38px; padding: 0 2px 8px; flex: none; display: flex; align-items: center; gap: 8px; }
+@media (max-height: 880px) {
+  header.top { padding: 16px 40px 8px; }
+  h1 { font-size: 30px; margin: 6px 0 0; }
+  .lead { display: none; }
+  .logo { height: 28px; }
+}
+@media (max-width: 1500px) { .layout { grid-template-columns: 280px minmax(420px, 1fr) 330px; padding: 0 24px 8px; } header.top, footer.foot { padding-left: 24px; padding-right: 24px; } }
+.col-head .btn { margin-left: auto; }
+.col-body { flex: 1; min-height: 0; overflow-y: auto; }
+.surface { background: var(--white); border: 1px solid var(--g7); border-radius: 12px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.label { font-family: var(--mono); font-weight: 500; font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--g3); }
+.btn { font-family: var(--mono); font-weight: 600; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; border: 1px solid var(--g5); border-radius: 999px; padding: 6px 12px; background: var(--white); color: var(--black); }
+.btn:hover { border-color: var(--black); }
+.btn.solid { background: var(--black); color: var(--white); border-color: var(--black); }
+
+/* Left */
+.persona { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+.pbtn { text-align: left; border: 1px solid var(--g6); background: var(--white); border-radius: 12px; padding: 9px 11px; }
+.pbtn b { display: block; font-size: 13.5px; font-weight: 600; }
+.pbtn span { font-family: var(--mono); font-size: 10.5px; letter-spacing: .03em; text-transform: uppercase; color: var(--g3); }
+.pbtn.on { border-color: var(--black); box-shadow: inset 0 0 0 1px var(--black); }
+.emailrow { margin: 0 0 14px; }
+.emailrow input { width: 100%; border: 1px solid var(--g6); border-radius: 10px; padding: 8px 10px; font-size: 13.5px; background: var(--white); color: var(--black); }
+.emailrow input:focus { outline: none; border-color: var(--black); }
+.emailrow .hint { font-size: 11.5px; color: var(--g3); margin-top: 4px; }
+.sc { border-top: 1px solid var(--g6); padding: 12px 2px 10px; }
+.sc:last-of-type { border-bottom: 1px solid var(--g6); }
+.sc-head { all: unset; display: grid; grid-template-columns: 30px 1fr 14px; gap: 8px; align-items: baseline; cursor: pointer; width: 100%; }
+.sc-n { font-family: var(--mono); font-weight: 600; font-size: 12px; color: var(--g3); }
+.sc-t { font-size: 15px; font-weight: 600; }
+.sc.open .sc-t { box-shadow: inset 0 -2px 0 var(--black); display: inline; }
+.sc-body { display: none; padding: 8px 0 0 38px; }
+.sc.open .sc-body { display: block; }
+.sc-sum { margin: 0 0 8px; font-size: 13px; color: var(--g1); }
+.step { margin: 0 0 8px; }
+.say { all: unset; box-sizing: border-box; cursor: pointer; display: block; width: 100%; font-size: 13px; line-height: 1.35; padding: 8px 10px; border: 1px solid var(--g6); border-radius: 10px; background: var(--white); color: var(--black); }
+.say:hover { border-color: var(--black); }
+.say::after { content: "  Send →"; font-family: var(--mono); font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; color: var(--g3); }
+.step.done .say { background: var(--oat); color: var(--g2); }
+.step.done .say::after { content: "  Sent"; }
+.expect { margin: 4px 2px 0; font-size: 12px; color: var(--g2); }
+.expect b { color: var(--black); font-weight: 600; }
+.behind { margin: 2px 2px 0; font-size: 11.5px; color: var(--g3); }
+.note { font-size: 11.5px; color: var(--g3); margin: 10px 2px 0; }
+
+/* Middle */
+.widget-host { position: relative; flex: 1; min-height: 0; }
+.widget-host agent-widget { position: absolute; inset: 0; }
+.mid-foot { font-family: var(--mono); font-size: 11px; letter-spacing: .03em; color: var(--g3); padding: 9px 20px; border-top: 1px solid var(--g7); flex: none; }
+
+/* Right */
+.empty { color: var(--g3); font-size: 13px; padding: 10px 2px; }
+.tcard { background: var(--white); border: 1px solid var(--g7); border-radius: 12px; padding: 11px 13px; margin-bottom: 10px; }
+.tcard.working { border-color: var(--black); }
+.t-head { display: flex; align-items: baseline; gap: 8px; }
+.t-num { font-family: var(--mono); font-weight: 600; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; }
+.t-time { font-family: var(--mono); font-size: 11px; color: var(--g3); }
+.t-dur { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--g3); }
+.t-said { margin: 6px 0 6px; font-size: 13.5px; font-weight: 600; }
+.t-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 6px; }
+.node { font-family: var(--mono); font-weight: 600; font-size: 10.5px; letter-spacing: .03em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; background: var(--black); color: var(--white); }
+.arrow { color: var(--g4); font-size: 12px; }
+.t-sys { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.tag { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--g6); background: var(--oat); color: var(--g1); }
+.tag b { font-weight: 600; color: var(--black); }
+.t-out { margin: 0; font-size: 12.5px; color: var(--g1); }
+.t-more { margin-top: 6px; }
+.t-more summary { font-size: 11.5px; color: var(--g3); cursor: pointer; }
+.feed { list-style: none; margin: 6px 0 0; padding: 0; }
+.ev { display: grid; grid-template-columns: 58px 1fr; gap: 8px; padding: 6px 0; border-top: 1px solid var(--g7); }
+.ev time { font-family: var(--mono); font-size: 10.5px; color: var(--g3); padding-top: 2px; }
+.ev .top2 { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.chip { font-family: var(--mono); font-weight: 600; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; padding: 1px 7px; border-radius: 999px; background: var(--black); color: var(--white); }
+.chip.data { background: var(--white); color: var(--black); border: 1px solid var(--black); }
+.chip.err { background: var(--g1); }
+.ev .title { font-weight: 600; font-size: 12.5px; }
+.ev .detail { font-size: 12px; color: var(--g1); margin-top: 2px; word-break: break-word; }
+.ev pre { font-family: var(--mono); font-size: 10.5px; background: var(--oat); border-radius: 6px; padding: 6px 8px; margin: 4px 0 0; white-space: pre-wrap; word-break: break-word; max-height: 200px; overflow: auto; }
+.src-state { font-family: var(--mono); font-size: 11px; letter-spacing: .03em; color: var(--g3); padding: 8px 2px 0; flex: none; }
+
+footer.foot { flex: none; display: flex; justify-content: space-between; gap: 24px; padding: 6px 40px 14px; font-family: var(--mono); font-weight: 500; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--g4); }
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <div class="eyebrow">[ Demo · Self-service assistant ] <i></i></div>
+    <h1>Ask the assistant, and see how it answered</h1>
+    <p class="lead">A live chat with the Artemis agent. The right panel shows each specialist and each tool behind an answer. Demo only, not the official site.</p>
+  </div>
+</header>
+
+<div class="layout">
+  <section class="col" aria-label="Sample conversations">
+    <div class="col-head label">Who is asking</div>
+    <div class="col-body">
+      <div class="persona" id="persona"></div>
+      <div class="emailrow" id="emailrow"></div>
+      <div class="col-head label" style="padding-top:2px">Sample conversations</div>
+      <div id="scenarios"></div>
+      <p class="note">Everything is sample data. Card blocks, cases and requests write to demo data only.</p>
+    </div>
+  </section>
+
+  <section class="col" aria-label="Chat">
+    <div class="col-head label">Conversation <button class="btn" id="new-chat" type="button">New conversation</button></div>
+    <div class="surface" style="flex:1">
+    <div class="widget-host">
+      <agent-widget
+        client-session-identifier="true"
+        chat-enabled="true"
+        voice-enabled="false"
+        mode="chat"
+        position="bottom-right"
+        theme='{"assistantName":"Arti","launcherWelcomeMessage":"Hi, I'm Arti, Nationwide's virtual assistant. I'm here to help.","primaryColor":"#011546","primaryHoverColor":"#02081e","primaryForegroundColor":"#ffffff","headerBackgroundColor":"#ffffff","headerTextColor":"#02081e","userBubbleColor":"#011546","userBubbleTextColor":"#ffffff","assistantBubbleColor":"#f3f3f5","assistantBubbleTextColor":"#02081e","fontFamily":"Arial, Helvetica, sans-serif","launcherBackgroundColor":"#011546"}'
+        show-branding="false"
+        placeholder="Ask about a mortgage, card, payment, savings or fraud"
+      ></agent-widget>
+    </div>
+    <div class="mid-foot" id="mid-foot">Artemis project Nationwide Self-Service Assistant · staging · web channel</div>
+    </div>
+  </section>
+
+  <section class="col" aria-label="Behind the conversation">
+    <div class="col-head label" style="white-space:nowrap">Behind the chat <button class="btn" id="show-all" type="button">Details</button><button class="btn" id="clear-feed" type="button">Clear</button></div>
+    <div class="col-body"><div id="turns"></div><div class="empty" id="feed-empty">Each turn appears here: which specialist handled it, which tools it can use, and the outcome.</div></div>
+    <div class="src-state" id="src-state">Events reported by the web channel. Tool calls run on the platform and are not sent to the browser.</div>
+  </section>
+</div>
+
+<footer class="foot">
+  <span>Live chat on the Artemis platform. Sample data only.</span>
+  <span>Demo page · not the official site</span>
+</footer>
+
+<script>
+/* Connection to the Artemis project. The key is a publishable web key, locked to this site's address. */
+const ARTEMIS = {
+  endpoint: 'https://agents.kore.ai',
+  projectId: '01a2641f-229f-7cf9-90b5-43ee327cb266',
+  channelId: '01a2644a-a46c-7c44-b52d-7b461d9bb2d8',
+  publishableKey: 'pk_f255c1c3829eb6bd7fa54581f7be35244a5b4f348ed034a8',
+};
+const $ = (s, r = document) => r.querySelector(s);
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+const clip = (s, n = 220) => { s = String(s ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
+const firstSentences = (s, n = 190) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); const m = t.match(/^(.{40,}?[.?!])\s/); return clip(m ? m[1] : t, n); };
+const clock = (d = new Date()) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+(() => {
+  const w = document.querySelector('agent-widget');
+  w.setAttribute('project-id', ARTEMIS.projectId);
+  w.setAttribute('api-key', ARTEMIS.publishableKey);
+  w.setAttribute('endpoint', ARTEMIS.endpoint);
+  w.setAttribute('channel-id', ARTEMIS.channelId);
+  const s = document.createElement('script'); s.src = `${ARTEMIS.endpoint}/api/sdk/embed/script`;
+  s.onerror = () => { $('#src-state').textContent = 'The chat service did not load. Check the network and reload.'; };
+  document.head.appendChild(s);
+})();
+
+/* ------------------------------------------------------------------ Personas and sample conversations
+   All three people are sample records in the demo directory. */
+const PERSONAS = {
+  AMH: { id: 'AMH', name: 'Amelia', sub: 'Mortgage, loan, card', email: 'amelia.hughes@example.com', dob: '1988-04-12', last4: '2290' },
+  DAO: { id: 'DAO', name: 'Daniel', sub: 'Current account', email: 'daniel.okafor@example.com', dob: '1992-09-03', last4: '1190' },
+  PRN: { id: 'PRN', name: 'Priya', sub: 'Mortgage, savings', email: 'priya.nair@example.com', dob: '1979-01-25', last4: '3388' },
+  TMB: { id: 'TMB', name: 'Tom', sub: 'Mortgage, credit card', email: 'tom.bradley@example.com', dob: '1985-11-30', last4: '6602' },
+};
+let persona = PERSONAS[localStorage.getItem('nw-persona')] || PERSONAS.DAO;
+const who = (p) => `My email is ${p.email} and my date of birth is ${p.dob}.`;
+const SCENARIOS = [
+  { id: 'fraudcard', title: 'Report card fraud', summary: 'Identify, capture the details, block the card, submit the case.', only: 'DAO',
+    steps: [
+      { say: () => 'I think I am a victim of fraud. There are card payments I do not recognise.', expect: 'The assistant asks for email, date of birth and the last 4 digits.', behind: 'Fraud specialist: step 1 and 2.' },
+      { say: (p) => `${who(p)} The last 4 digits of my card are ${p.last4}.`, expect: 'Recent transactions and questions about which are not yours.', behind: 'Identity check, then transaction capture.' },
+      { say: () => 'The Amazon payment of £23.99 on 10 December is not mine. I still have the card. I noticed today. Send updates by email.', expect: 'A summary and "Go ahead?".', behind: 'Confirmation before any change.' },
+      { say: () => 'Yes', expect: 'Card blocked, replacement ordered, and a case id. No phone number.', behind: 'Submit the fraud case, block the card, start the review in the background.' },
+    ] },
+  { id: 'fraudscam', title: 'Report a scam payment', summary: 'Capture how the scam happened and submit the case.', only: 'AMH',
+    steps: [
+      { say: () => 'I have been scammed. Someone pretending to be my bank told me to move money.', expect: 'The assistant asks for identity details.', behind: 'Fraud specialist.' },
+      { say: (p) => `${who(p)} The last 4 digits of my account are 4821.`, expect: 'Questions about the payment, the contact and what was shared.', behind: 'Identity check, then scam capture.' },
+      { say: () => 'I sent £1,200 by bank transfer on 9 December to a person called J Smith. They phoned me. I shared no codes. Send updates by email.', expect: 'A summary and "Go ahead?".', behind: 'Confirmation.' },
+      { say: () => 'Yes', expect: 'A case id and safety advice. No card is blocked.', behind: 'Submit the fraud case.' },
+    ] },
+  { id: 'mortgagecalc', title: 'Mortgage payment', summary: 'An exact payment from the calculator. No sign in.', only: null,
+    steps: [
+      { say: () => 'What would my monthly payment be on a £250,000 mortgage at 4.5% over 25 years?', expect: 'The exact monthly payment and a stress test.', behind: 'Mortgage specialist: repayment calculator.' },
+    ] },
+  { id: 'switch', title: 'Switch my mortgage deal', summary: 'Eligibility, deals and savings.', only: 'PRN',
+    steps: [
+      { say: (p) => `${who(p)} I want to switch my mortgage deal.`, expect: 'The eligibility check and the best deals.', behind: 'Mortgage specialist: switch rules and options.' },
+    ] },
+  { id: 'lostcard', title: 'Block a lost card', summary: 'Confirm, block and order a replacement.', only: 'TMB',
+    steps: [
+      { say: (p) => `${who(p)} I have lost my debit card.`, expect: 'A confirmation, then the block.', behind: 'Accounts and cards specialist.' },
+      { say: () => 'Yes', expect: 'Card blocked and a replacement ordered.', behind: 'Card action.' },
+    ] },
+  { id: 'savings', title: 'Savings rates', summary: 'A rate table. No sign in.', only: null,
+    steps: [
+      { say: () => 'What are your ISA rates?', expect: 'A table of ISA products and rates.', behind: 'Savings specialist.' },
+    ] },
+  { id: 'statement', title: 'Mortgage statement', summary: 'Request an annual statement.', only: 'AMH',
+    steps: [
+      { say: (p) => `${who(p)} I need my annual mortgage statement.`, expect: 'A confirmation, then a reference.', behind: 'Mortgage specialist.' },
+    ] },
+];
+
+let activeScenario = null; const sentLines = new Set();
+function renderPersona() {
+  const root = $('#persona'); root.innerHTML = '';
+  for (const p of Object.values(PERSONAS)) {
+    const b = el('button', `pbtn${p === persona ? ' on' : ''}`); b.type = 'button'; b.append(el('b', null, p.name), el('span', null, p.sub));
+    b.addEventListener('click', () => { if (p === persona) return; persona = p; localStorage.setItem('nw-persona', p.id); renderPersona(); renderScenarios(); newConversation(); });
+    root.append(b);
+  }
+  const row = $('#emailrow'); row.innerHTML = '';
+  row.append(el('div', 'hint', `Signs in as ${persona.email}. Date of birth ${persona.dob}.`));
+}
+function renderScenarios() {
+  const root = $('#scenarios'); const openId = root.querySelector('.sc.open')?.dataset.id ?? SCENARIOS.find((s) => !s.only || s.only === persona.id).id; root.innerHTML = '';
+  SCENARIOS.filter((s) => !s.only || s.only === persona.id).forEach((sc, k) => {
+    const card = el('article', `sc${sc.id === openId ? ' open' : ''}`); card.dataset.id = sc.id;
+    const head = el('button', 'sc-head'); head.type = 'button';
+    head.append(el('span', 'sc-n', String(k + 1).padStart(2, '0')), el('span', 'sc-t', sc.title));
+    head.addEventListener('click', () => { const was = card.classList.contains('open'); root.querySelectorAll('.sc.open').forEach((n) => n.classList.remove('open')); card.classList.toggle('open', !was); });
+    const body = el('div', 'sc-body'); body.append(el('p', 'sc-sum', sc.summary));
+    sc.steps.forEach((st, i) => {
+      const text = st.say(persona); const step = el('div', `step${sentLines.has(text) ? ' done' : ''}`);
+      const say = el('button', 'say', `“${text}”`); say.type = 'button';
+      say.addEventListener('click', () => sendLine(text, sc));
+      const ex = el('p', 'expect'); ex.append(el('b', null, 'Expect: '), document.createTextNode(st.expect));
+      step.append(say, ex, el('p', 'behind', st.behind)); body.append(step);
+    });
+    card.append(head, body); root.append(card);
+  });
+}
+
+/* ------------------------------------------------------------------ Turns and events */
+let showAll = false;
+const turnsUI = {
+  list: [], n: 0,
+  current() { return this.list[this.list.length - 1] ?? null; },
+  start(said, opening = false) {
+    $('#feed-empty').style.display = 'none';
+    const t = { start: Date.now(), agents: [], systems: new Map(), calls: 0 };
+    const card = el('article', `tcard${opening ? '' : ' working'}`);
+    const head = el('div', 't-head'); if (!opening) this.n += 1;
+    head.append(el('span', 't-num', opening ? 'Conversation opened' : `Turn ${this.n}`), el('span', 't-time', clock()));
+    t.durEl = el('span', 't-dur', opening ? '' : 'Working…'); head.append(t.durEl);
+    t.saidEl = el('p', 't-said', said ? `“${clip(said, 160)}”` : ''); if (opening) t.saidEl.style.display = 'none';
+    t.flowEl = el('div', 't-flow'); t.sysEl = el('div', 't-sys'); t.outEl = el('p', 't-out');
+    t.more = el('details', 't-more'); t.more.open = showAll; t.moreSum = el('summary', null, 'See details'); t.listEl = el('ul', 'feed'); t.more.append(t.moreSum, t.listEl); t.more.style.display = 'none';
+    card.append(head, t.saidEl, t.flowEl, t.sysEl, t.outEl, t.more); t.el = card;
+    $('#turns').append(card); this.list.push(t); scrollFeed(); return t;
+  },
+  setSaid(t, said) { if (t && said) t.saidEl.textContent = `“${clip(said, 160)}”`; },
+  agent(name, t = this.current()) {
+    if (!t || !name || t.agents.includes(name)) return;
+    t.agents.push(name); t.flowEl.innerHTML = '';
+    t.agents.forEach((a, i) => { if (i) t.flowEl.append(el('span', 'arrow', '→')); t.flowEl.append(el('span', 'node', a.replace(/_/g, ' '))); });
+  },
+  tool(name, t = this.current()) {
+    if (!t || !name || t.systems.has(name)) return;
+    t.systems.set(name, true); t.sysEl.innerHTML = '';
+    const tag = el('span', 'tag'); tag.append(el('b', null, 'Tools'), document.createTextNode(` · ${t.systems.size} ${t.systems.size === 1 ? 'call' : 'calls'}`)); tag.title = [...t.systems.keys()].join(', ');
+    t.sysEl.append(tag);
+    for (const k of t.systems.keys()) t.sysEl.append(el('span', 'tag', k));
+  },
+  finish(reply, ms, t = this.current()) {
+    if (!t) return; t.el.classList.remove('working');
+    if (ms != null) t.durEl.textContent = ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`;
+    t.outEl.textContent = firstSentences(reply); scrollFeed();
+  },
+};
+function scrollFeed() { const sc = $('#turns').parentElement; if (sc.scrollHeight - sc.scrollTop - sc.clientHeight < 240) sc.scrollTop = sc.scrollHeight; }
+const feed = {
+  add(e) {
+    const t = turnsUI.current(); if (!t) return;
+    const li = el('li', 'ev'); li.append(el('time', null, clock()));
+    const body = el('div'); const top = el('div', 'top2');
+    top.append(el('span', `chip${e.kind === 'data' ? ' data' : e.kind === 'error' ? ' err' : ''}`, e.label || 'Artemis'), el('span', 'title', e.title));
+    if (e.ms != null) top.append(el('span', 't-dur', e.ms >= 1000 ? `${(e.ms / 1000).toFixed(1)} s` : `${e.ms} ms`));
+    body.append(top); if (e.detail) body.append(el('div', 'detail', e.detail));
+    if (e.data !== undefined) { const d = el('details'); d.append(el('summary', 't-time', 'Raw data'), el('pre', null, typeof e.data === 'string' ? e.data : JSON.stringify(e.data, null, 2))); body.append(d); }
+    li.append(body); t.listEl.append(li); t.calls += 1; t.more.style.display = '';
+    t.moreSum.textContent = `See details · ${t.calls} ${t.calls === 1 ? 'event' : 'events'}`; scrollFeed();
+  },
+  clear() { $('#turns').innerHTML = ''; turnsUI.list = []; turnsUI.n = 0; $('#feed-empty').style.display = ''; },
+};
+const TOOL_RE = /(nw_[a-z_0-9]+)/g;
+const toolsIn = (v) => [...new Set((JSON.stringify(v ?? '').match(TOOL_RE)) || [])];
+/* What each specialist is built to call, read from the project's agent definitions.
+   The web channel does not send individual tool calls to the browser, so this is "can use", never "used". */
+const SPECIALISTS = {
+  Fraud_Agent: ["nw_fraud_verify", "nw_submit_fraud_case", "nw_fraud_case_status", "nw_start_fraud_investigation"],
+  Mortgage_Agent: ["nw_verify_customer", "nw_mortgage_details", "nw_switch_eligibility", "nw_mortgage_options", "nw_calc_repayment", "nw_calc_borrow", "nw_calc_overpay", "nw_calc_switch", "nw_calc_stamp_duty", "nw_request_statement"],
+  Accounts_Cards_Agent: ["nw_verify_customer", "nw_account_overview", "nw_account_transactions", "nw_card_list", "nw_card_action", "nw_payment_list", "nw_cancel_payment"],
+  Savings_ISA_Agent: ["nw_savings_overview", "nw_savings_products"],
+  Credit_Card_Agent: ["nw_credit_card_summary", "nw_cc_offers_list", "nw_bt_quote"],
+  Loans_Agent: ["nw_loan_details", "nw_loan_settlement", "nw_loan_quote"],
+  Support_Agent: ["nw_create_case"],
+};
+/* Replies often hold a table. In summaries, show the words around it, not the pipes. */
+const plain = (s) => String(s ?? '').replace(/\|.*\|/s, ' [table] ').replace(/[#*]+/g, '').replace(/\s+/g, ' ').trim();
+
+/* ------------------------------------------------------------------ The Artemis web SDK, in the browser */
+function widget() { return document.querySelector('agent-widget'); }
+let sendAt = 0, boundSdk = null, sdkDisposers = [], sessionId = null, lastSent = '', lastSaid = '', waitingSince = 0, waitText = '', resetting = false;
+const isPlaceholder = (s) => !String(s ?? '').replace(/[•.\s…]/g, '');
+function bindSdk() {
+  const w = widget(); const sdk = w?.getSDK?.();
+  if (!sdk || sdk === boundSdk) return;
+  sdkDisposers.forEach((d) => { try { d(); } catch { /* ignore */ } }); sdkDisposers = []; boundSdk = sdk;
+  const on = (src, name, fn) => { const d = src.on(name, fn); if (typeof d === 'function') sdkDisposers.push(d); };
+  on(sdk, 'sessionStart', (d) => { sessionId = d.sessionId; });
+  on(sdk, 'error', ({ error }) => feed.add({ kind: 'error', label: 'Error', title: 'SDK error', detail: clip(error?.message ?? error) }));
+  const chat = sdk.chat(); let turnStart = 0, lastAgent = null; const seenUser = new Set(), seenReply = new Set();
+  on(chat, 'message', (m) => {
+    const text = typeof m.content === 'string' ? m.content : '';
+    if (window.__rmDebug) (window.__rmLog ||= []).push({ role: m.role, id: m.id, text: clip(text, 120), meta: m.metadata });
+    if (m.role === 'user') {
+      if (seenUser.has(m.id)) return; seenUser.add(m.id);
+      waitingSince = Date.now(); waitText = ''; turnStart = (sendAt && Date.now() - sendAt < 180000) ? sendAt : Date.now();
+      const t = turnsUI.start(isPlaceholder(text) ? lastSent : text);
+      let tries = 0;
+      const fill = () => {
+        const stored = (chat.getMessages?.() ?? []).find((x) => x.id === m.id); const said = String(stored?.content ?? '');
+        if (isPlaceholder(said) && tries++ < 10) return setTimeout(fill, 300);
+        const final = isPlaceholder(said) ? lastSent : said; turnsUI.setSaid(t, final); lastSaid = final; sentLines.add(final); markSent();
+        feed.add({ label: 'User', title: 'User said', detail: clip(final, 300) });
+      };
+      setTimeout(fill, 200);
+    } else if (m.role === 'assistant') {
+      if (!text.trim() || seenReply.has(m.id)) return; seenReply.add(m.id); waitingSince = 0;
+      if (!turnsUI.current()) turnsUI.start(null, true);
+      const agent = m.metadata?.agentName;
+      if (agent && lastAgent && agent !== lastAgent) feed.add({ label: 'Artemis', title: 'Hand-off', detail: `${lastAgent.replace(/_/g, ' ')} → ${agent.replace(/_/g, ' ')}` });
+      if (agent) { turnsUI.agent(agent); lastAgent = agent; }
+      toolsIn(m.metadata).forEach((x) => turnsUI.tool(x));
+      const ms = turnStart ? Date.now() - turnStart : undefined;
+      const can = SPECIALISTS[agent];
+      if (can && turnsUI.current() && !turnsUI.current().canShown) {
+        turnsUI.current().canShown = true; const sys = turnsUI.current().sysEl;
+        const tag = el('span', 'tag'); tag.append(el('b', null, 'Can use'), document.createTextNode(` · ${can.length} tools`)); tag.title = can.join(', '); sys.append(tag);
+        feed.add({ kind: 'data', label: 'Can use', title: `${agent.replace(/_/g, ' ')}: ${can.length} tools`, detail: can.join(', ') });
+      }
+      feed.add({ label: 'Artemis', title: agent ? `Reply from ${agent.replace(/_/g, ' ')}` : 'Assistant replied', detail: clip(plain(text), 300), ms, data: { agent, text, provenance: m.metadata?.responseProvenance } });
+      turnsUI.finish(plain(text), ms); turnStart = 0;
+    } else if (m.role === 'system' && (m.metadata?.activityKind === 'handoff' || m.metadata?.handoffTo)) {
+      const from = m.metadata?.handoffFrom, to = m.metadata?.handoffTo; if (to) turnsUI.agent(to);
+      feed.add({ label: 'Artemis', title: 'Hand-off', detail: from && to ? `${from.replace(/_/g, ' ')} → ${to.replace(/_/g, ' ')}` : text, data: m.metadata });
+    } else if (m.role === 'thought' || m.role === 'tool' || m.role === 'system') {
+      const tools = toolsIn({ text, meta: m.metadata }); tools.forEach((x) => turnsUI.tool(x));
+      feed.add({ kind: tools.length ? 'data' : undefined, label: tools.length ? 'Tools' : 'Artemis', title: tools.length ? tools.join(', ') : 'Agent activity', detail: clip(text), data: m.metadata });
+    }
+  });
+  let lastStatus = '';
+  on(chat, 'messageChunk', () => { waitingSince = 0; });
+  on(chat, 'statusUpdate', (s) => { if (s.text) { waitText = s.text; if (s.text !== lastStatus) { lastStatus = s.text; toolsIn(s).forEach((x) => turnsUI.tool(x)); feed.add({ label: 'Status', title: 'Shown to the user', detail: s.text }); } } });
+  on(chat, 'statusClear', () => { waitText = ''; lastStatus = ''; });
+  on(chat, 'error', ({ error }) => { waitingSince = 0; feed.add({ kind: 'error', label: 'Error', title: 'Chat error', detail: clip(error?.message ?? error) }); });
+}
+function markSent() { document.querySelectorAll('.step').forEach((s) => { const t = s.querySelector('.say').textContent.slice(1, -1); s.classList.toggle('done', sentLines.has(t)); }); }
+
+async function sendLine(text, sc) {
+  activeScenario = sc; lastSent = text; sendAt = Date.now(); waitingSince = Date.now(); waitText = '';
+  const w = widget(); const root = w?.shadowRoot;
+  const input = root && root.querySelector('.input-field'), send = root && root.querySelector('.send-btn');
+  if (input && send) { input.value = text; input.dispatchEvent(new Event('input', { bubbles: true })); send.disabled = false; send.click(); return; }
+  w?.getSDK?.()?.chat?.()?.send(text);
+}
+async function newConversation() {
+  const w = widget(); if (!w) return; resetting = true;
+  feed.clear(); lastSaid = ''; sentLines.clear(); markSent(); activeScenario = null; const before = sessionId;
+  try { w.close?.(); } catch { /* closed */ }
+  await new Promise((r) => setTimeout(r, 500));
+  try { await w.open?.(); } catch { /* reopened by handler */ }
+  const t0 = Date.now();
+  while (Date.now() - t0 < 15000) { await new Promise((r) => setTimeout(r, 300)); bindSdk(); if (sessionId && sessionId !== before) break; }
+  resetting = false;
+}
+
+/* ------------------------------------------------------------------ Embedding the widget in the middle panel
+   The SDK has no inline mode. Its shadow root is open, so an adopted style sheet makes it fill the panel. */
+const EMBED_CSS = `
+  :host { position: absolute !important; inset: 0 !important; z-index: 1 !important;
+    --primary: #011546 !important; --primary-hover: #02081e !important; --primary-foreground: #fff !important;
+    --send-bg: #011546 !important; --send-hover: #02081e !important; --send-fg: #fff !important;
+    --header-bg: #fff !important; --header-text: #02081e !important;
+    --user-bubble: #011546 !important; --user-bubble-text: #fff !important;
+    --assistant-bubble: #f3f3f5 !important; --assistant-bubble-text: #02081e !important;
+    --font: Arial, Helvetica, sans-serif !important; }
+  [class*="avatar"], [class*="logo"], .message-avatar, .bot-avatar, .message > img, .message-row > img { display: none !important; }
+  .header-title { font-size: 0 !important; }
+  .header-title::after { content: "Arti"; font-size: 15px; font-weight: 600; }
+  .header-btn { color: #80838e !important; }
+  .widget-container { width: 100% !important; height: 100% !important; max-height: none !important; margin: 0 !important; border-radius: 12px !important; box-shadow: none !important; animation: none !important; }
+  .panel-launcher, .resize-handle, .minimize-btn, .maximize-btn, .live-sync-notice, .mode-toggle { display: none !important; }
+  .header { border-bottom: 1px solid #e6e6e8 !important; }
+  .header-actions { display: none !important; }
+  .typing-indicator, .status-indicator { display: none !important; }
+  .messages { padding-left: 14px !important; padding-right: 14px !important; }
+  .message { max-width: 82% !important; line-height: 1.5 !important; }
+  .message.user { border: 1px solid #011546 !important; }
+  .message-timestamp { font-size: 10.5px !important; opacity: .7 !important; }
+  .attach-btn-wrapper, .attach-btn { display: none !important; }
+  .input-area { margin: 8px 20px 18px !important; border-color: #ccced2 !important; }
+  .input-area:focus-within { border-color: #2952b2 !important; box-shadow: none !important; }
+  .launcher-stack { position: absolute !important; inset: 0 !important; display: flex !important; align-items: center !important; justify-content: center !important; }
+  .se-typing { align-self: flex-start; margin-left: 24px; display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: #f3f3f5; border-radius: 16px 16px 16px 6px; font-family: Arial, Helvetica, sans-serif; font-size: 13px; color: #4e5262; }
+  .se-dots { display: flex; gap: 4px; }
+  .se-dots i { width: 7px; height: 7px; border-radius: 50%; background: #011546; opacity: .35; animation: seDot 1.2s infinite ease-in-out; }
+  .se-dots i:nth-child(2) { animation-delay: .15s; } .se-dots i:nth-child(3) { animation-delay: .3s; }
+  @keyframes seDot { 0%, 60%, 100% { opacity: .3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+  .se-typing span:empty { display: none; }
+  .se-connect { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; flex-direction: column; gap: 12px; padding: 24px; background: #fff; border-radius: 0 0 12px 12px; font-family: Arial, Helvetica, sans-serif; transition: opacity .35s ease; }
+  .se-connect.gone { opacity: 0; pointer-events: none; }
+  .se-ghost i { display: block; height: 38px; border-radius: 16px 16px 16px 6px; background: linear-gradient(90deg, #eceef3 0%, #f3f3f5 50%, #eceef3 100%); background-size: 200% 100%; animation: seSk 1.2s infinite; margin-bottom: 12px; }
+  .se-ghost i.me { margin-left: auto; border-radius: 16px 16px 6px 16px; }
+  @keyframes seSk { to { background-position: -200% 0; } }
+  .se-connect-sub { font-size: 12.5px; color: #80838e; }
+  .message:has(table) { max-width: 98% !important; }
+  table { border-collapse: collapse; display: block; max-width: 100%; overflow-x: auto; margin: 6px 0; font-size: 12.5px; }
+  th { text-align: left; white-space: normal; font-weight: 600; border-bottom: 2px solid #011546; }
+  th, td { padding: 6px 10px 6px 0; border-bottom: 1px solid #e6e6e8; vertical-align: top; word-break: normal !important; overflow-wrap: normal !important; hyphens: none !important; }
+  td:first-child, th:first-child { padding-left: 2px; }
+  .rm-viz { margin: 10px 0 4px; font-family: Arial, Helvetica, sans-serif; }
+  .rm-tag { font-family: Arial, Helvetica, sans-serif; font-size: 10px; letter-spacing: .05em; text-transform: uppercase; color: #80838e; margin-bottom: 6px; }
+  .rm-card { background: #fff; border: 1px solid #e6e6e8; border-radius: 12px; padding: 10px 14px 6px; margin-bottom: 8px; }
+  .rm-title { font-family: Arial, Helvetica, sans-serif; font-weight: 600; font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; color: #4e5262; margin-bottom: 2px; }
+  .rm-bars { display: block; width: 100%; max-width: 540px; height: auto; }
+  .rm-lab { font-size: 12px; fill: #02081e; font-family: Arial, Helvetica, sans-serif; }
+  .rm-val { font-size: 12px; font-weight: 600; fill: #02081e; font-family: Arial, Helvetica, sans-serif; }
+  .rm-seg { font-size: 11px; font-weight: 600; font-family: Arial, Helvetica, sans-serif; }
+  svg.rich-chart-svg[viewBox="0 0 200 200"] { display: block; width: 100%; max-width: 240px; height: auto; margin: 4px auto; }
+`;
+function embedWidget() {
+  const w = widget(); if (!w?.shadowRoot || w.dataset.embedded) return Boolean(w?.dataset.embedded);
+  const sheet = new CSSStyleSheet(); sheet.replaceSync(EMBED_CSS);
+  w.shadowRoot.adoptedStyleSheets = [...w.shadowRoot.adoptedStyleSheets, sheet]; w.dataset.embedded = '1'; w.open?.();
+  w.addEventListener('chat-closed', () => { waitingSince = 0; if (resetting) return; feed.clear(); sentLines.clear(); markSent(); setTimeout(() => w.open?.(), 400); });
+  return true;
+}
+/* ------------------------------------------------------------------ Charts inside answers
+   The assistant answers with a table. The page reads each table in the chat and draws the numbers as bars,
+   inside the same bubble. Brand rule: green only for a positive change, grey scale for the rest. */
+const NS = 'http://www.w3.org/2000/svg';
+function parseNum(cell) {
+  const s = String(cell ?? '').replace(/[−–]/g, '-').replace(/,/g, '').trim();
+  const m = s.match(/^[^\d-+]*([-+])?\s*(?:USD|\$)?\s*([-+])?\s*(\d+(?:\.\d+)?)\s*(%|k|m|bn)?\b/i);
+  if (!m) return null;
+  const covered = m[0].length / Math.max(s.length, 1); if (covered < 0.5) return null;
+  let v = parseFloat(m[3]); const sign = m[1] || m[2]; if (sign === '-') v = -v;
+  const u = (m[4] || '').toLowerCase(); if (u === 'k') v *= 1e3; else if (u === 'm') v *= 1e6; else if (u === 'bn') v *= 1e9;
+  return { v, pct: u === '%' };
+}
+const CHANGE_H = /change|move|return|p&l|pnl|gain|daily|ytd|1d/i;
+const PRIORITY_H = [/loss|impact|stress/i, CHANGE_H, /weight|%|share|alloc/i, /value|aum|usd|exposure|amount/i];
+function fmtShort(v, pct) { const a = Math.abs(v); const s = a >= 1e6 ? `${(a / 1e6).toFixed(2)}M` : a >= 1e4 ? `${(a / 1e3).toFixed(1)}k` : a >= 100 ? a.toFixed(0) : a.toFixed(a < 10 ? 2 : 1); return `${v < 0 ? '-' : ''}${s}${pct ? '%' : ''}`; }
+const SEG = ['#011546', '#4e5262', '#80838e', '#ccced2', '#ccced2', '#e6e6e8'];
+function tableModel(table) {
+  const rows = [...table.querySelectorAll('tr')].map((tr) => [...tr.children].map((c) => c.textContent.trim()));
+  if (rows.length < 3) return null;
+  const head = rows[0], body = rows.slice(1).filter((r) => r.length === head.length && r[0]);
+  if (body.length < 2 || body.length > 14) return null;
+  const cols = [];
+  for (let c = 1; c < head.length; c++) {
+    if (/rank|^#$|^id$|client id/i.test(head[c])) continue;
+    const vals = body.map((r) => parseNum(r[c]));
+    if (vals.filter(Boolean).length >= Math.ceil(body.length * 0.7)) cols.push({ c, header: head[c], vals, raw: body.map((r) => r[c]) });
+  }
+  if (!cols.length) return null;
+  const score = (h) => { const i = PRIORITY_H.findIndex((re) => re.test(h)); return i < 0 ? 9 : i; };
+  cols.sort((a, b) => score(a.header) - score(b.header) || a.c - b.c);
+  return { head, labels: body.map((r) => r[0]), cols: cols.slice(0, 2) };
+}
+function svgEl(tag, attrs, text) { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text != null) n.textContent = text; return n; }
+function barChart(model, col) {
+  const vals = col.vals.map((x) => (x ? x.v : 0)); const pct = col.vals.some((x) => x?.pct);
+  const max = Math.max(...vals.map(Math.abs), 1e-9), mixed = vals.some((v) => v < 0) && vals.some((v) => v > 0), neg = vals.every((v) => v <= 0);
+  const W = 520, labW = 150, valW = 78, rowH = 26, top = 6, plot = W - labW - valW - 8;
+  const zero = labW + (mixed ? plot / 2 : neg ? plot : 0); const scale = (mixed ? plot / 2 : plot) / max;
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${top + rowH * vals.length + 4}`, class: 'rm-bars', role: 'img', 'aria-label': col.header });
+  vals.forEach((v, i) => {
+    const y = top + i * rowH, w = Math.max(Math.abs(v) * scale, 1.5), x = v < 0 ? zero - w : zero;
+    const up = v > 0 && CHANGE_H.test(col.header);
+    svg.append(svgEl('text', { x: 0, y: y + 16, class: 'rm-lab' }, model.labels[i].length > 22 ? `${model.labels[i].slice(0, 21)}…` : model.labels[i]));
+    svg.append(svgEl('rect', { x, y: y + 4, width: w, height: 14, rx: 3, fill: up ? '#2952b2' : neg || v < 0 ? '#011546' : '#4e5262' }));
+    svg.append(svgEl('text', { x: W, y: y + 16, class: 'rm-val', 'text-anchor': 'end' }, `${col.vals[i] ? (v < 0 ? '↓ ' : up ? '↑ ' : '') : ''}${col.raw[i]}`));
+  });
+  if (mixed) svg.append(svgEl('line', { x1: zero, x2: zero, y1: top, y2: top + rowH * vals.length, stroke: '#ccced2', 'stroke-width': 1 }));
+  return svg;
+}
+function stackBar(model, col) {
+  const vals = col.vals.map((x) => Math.max(x?.v ?? 0, 0)); const tot = vals.reduce((a, b) => a + b, 0) || 1;
+  const W = 520, H = 52; const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H + 40}`, class: 'rm-bars', role: 'img', 'aria-label': col.header });
+  let x = 0; vals.forEach((v, i) => {
+    const w = (v / tot) * W; svg.append(svgEl('rect', { x, y: 4, width: Math.max(w - 1, 0), height: H, fill: SEG[i % SEG.length] }));
+    if (w > 46) svg.append(svgEl('text', { x: x + 6, y: 4 + H / 2 + 4, class: 'rm-seg', fill: i < 3 ? '#fff' : '#02081e' }, `${fmtShort(v, false)}${col.vals[i].pct ? '%' : ''}`));
+    x += w;
+  });
+  // direct labels below, two columns
+  vals.forEach((v, i) => { const col2 = i % 2, row = Math.floor(i / 2); svg.append(svgEl('rect', { x: col2 * 260, y: H + 14 + row * 18 - 8, width: 9, height: 9, fill: SEG[i % SEG.length], stroke: '#ccced2', 'stroke-width': 0.5 })); svg.append(svgEl('text', { x: col2 * 260 + 15, y: H + 14 + row * 18, class: 'rm-lab' }, model.labels[i].length > 30 ? `${model.labels[i].slice(0, 29)}…` : model.labels[i])); });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H + 24 + Math.ceil(vals.length / 2) * 18}`);
+  return svg;
+}
+function buildViz(table) {
+  const model = tableModel(table); if (!model) return null;
+  const wrap = document.createElement('div'); wrap.className = 'rm-viz';
+  const tag = document.createElement('div'); tag.className = 'rm-tag'; tag.textContent = 'Chart from the table above'; wrap.append(tag);
+  for (const col of model.cols) {
+    const card = document.createElement('div'); card.className = 'rm-card';
+    const t = document.createElement('div'); t.className = 'rm-title'; t.textContent = col.header; card.append(t);
+    const sum = col.vals.reduce((a, x) => a + (x?.v ?? 0), 0); const comp = col.vals.every((x) => x && x.pct && x.v >= 0) && sum > 95 && sum < 105 && col.vals.length >= 3;
+    card.append(comp ? stackBar(model, col) : barChart(model, col)); wrap.append(card);
+  }
+  return wrap;
+}
+/* Column widths follow the content: short cells stay on one line, long text gets room to wrap between words. */
+function fitColumns(table) {
+  const rows = [...table.querySelectorAll('tr')]; if (!rows.length) return;
+  const n = Math.max(...rows.map((r) => r.children.length));
+  rows[0].querySelectorAll('th').forEach((h) => { h.textContent = h.textContent.replace(/ %/g, '\u00a0%'); });
+  for (let c = 0; c < n; c++) {
+    const cells = rows.map((r) => r.children[c]).filter(Boolean);
+    const longest = Math.max(...cells.map((x) => x.textContent.trim().length));
+    const longestWord = Math.max(...cells.map((x) => Math.max(...x.textContent.trim().split(/\s+/).map((w) => w.length))));
+    cells.forEach((x) => {
+      if (longest <= 16) x.style.whiteSpace = 'nowrap';
+      else { x.style.minWidth = `${Math.min(Math.max(longestWord * 7 + 4, 90), 190)}px`; x.style.whiteSpace = 'normal'; }
+    });
+  }
+}
+function enrichCharts(root) {
+  root.querySelectorAll('.message table:not([data-rm])').forEach((tb) => {
+    tb.setAttribute('data-rm', '1');
+    try { fitColumns(tb); } catch (e) { /* keep default widths */ }
+    try { const v = buildViz(tb); if (v) tb.insertAdjacentElement('afterend', v); } catch (e) { /* leave the table as is */ }
+  });
+}
+
+function tickWidget() {
+  const root = widget()?.shadowRoot; if (!root) return;
+  enrichCharts(root);
+  const box = root.querySelector('.widget-container'), head = root.querySelector('.header');
+  const hasMessage = Boolean(root.querySelector('.messages .message'));
+  let cover = root.querySelector('.se-connect');
+  if (box && !hasMessage) {
+    if (!cover) { cover = document.createElement('div'); cover.className = 'se-connect'; cover.setAttribute('role', 'status');
+      cover.innerHTML = '<div class="se-ghost" aria-hidden="true"><i style="width:62%"></i><i style="width:44%"></i><i class="me" style="width:30%"></i></div><div class="se-connect-sub">Starting a new conversation with Arti…</div>'; box.appendChild(cover); }
+    cover.classList.remove('gone'); if (head) cover.style.top = `${head.getBoundingClientRect().bottom - box.getBoundingClientRect().top}px`;
+  } else if (cover && !cover.classList.contains('gone')) { cover.classList.add('gone'); setTimeout(() => { if (cover.classList.contains('gone')) cover.remove(); }, 400); }
+  if (waitingSince && Date.now() - waitingSince > 120000) waitingSince = 0;
+  const list = root.querySelector('.messages'); let bubble = root.querySelector('.se-typing');
+  if (!waitingSince || !list) { bubble?.remove(); return; }
+  if (!bubble) { bubble = document.createElement('div'); bubble.className = 'se-typing'; bubble.setAttribute('role', 'status'); bubble.innerHTML = '<div class="se-dots" aria-hidden="true"><i></i><i></i><i></i></div><span></span>'; }
+  const label = bubble.querySelector('span'); if (label.textContent !== waitText) label.textContent = waitText;
+  if (bubble.parentNode !== list || list.lastElementChild !== bubble) { list.appendChild(bubble); list.scrollTop = list.scrollHeight; }
+}
+
+renderPersona(); renderScenarios();
+$('#clear-feed').addEventListener('click', () => feed.clear());
+$('#new-chat').addEventListener('click', () => newConversation());
+$('#show-all').addEventListener('click', () => { showAll = !showAll; $('#show-all').textContent = showAll ? 'Hide' : 'Details'; document.querySelectorAll('.t-more').forEach((d) => { d.open = showAll; }); });
+customElements.whenDefined('agent-widget').then(() => { const t = setInterval(() => { if (embedWidget()) clearInterval(t); }, 100); });
+setInterval(bindSdk, 500); setInterval(tickWidget, 250);
+</script>
+</body>
+</html>
