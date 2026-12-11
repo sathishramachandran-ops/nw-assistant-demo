@@ -397,7 +397,7 @@ function bindSdk() {
     if (window.__rmDebug) (window.__rmLog ||= []).push({ role: m.role, id: m.id, text: clip(text, 120), meta: m.metadata });
     if (m.role === 'user') {
       if (seenUser.has(m.id)) return; seenUser.add(m.id);
-      maxOffer = false; waitingSince = Date.now(); waitText = ''; turnStart = (sendAt && Date.now() - sendAt < 180000) ? sendAt : Date.now();
+      sentAny = true; maxOffer = false; waitingSince = Date.now(); waitText = ''; turnStart = (sendAt && Date.now() - sendAt < 180000) ? sendAt : Date.now();
       const t = turnsUI.start(isPlaceholder(text) ? lastSent : text);
       let tries = 0;
       const fill = () => {
@@ -438,7 +438,27 @@ function bindSdk() {
   on(chat, 'statusClear', () => { waitText = ''; lastStatus = ''; });
   on(chat, 'error', ({ error }) => { waitingSince = 0; feed.add({ kind: 'error', label: 'Error', title: 'Chat error', detail: clip(error?.message ?? error) }); });
 }
-let maxOffer = false;
+let maxOffer = false, sentAny = false;
+const QUICK = [['Mortgage payment', 'What would my monthly payment be on a £250,000 mortgage at 4.5% over 25 years?'], ['Switch my mortgage deal', 'I want to switch my mortgage deal'], ['Block a lost or stolen card', 'I need to block my card'], ['Report fraud', 'I think I am a victim of fraud'], ['Credit card spend analyzer', 'Analyse my credit card spending for the last month'], ['Savings and ISAs', 'What are your ISA rates?']];
+function ensureChips() {
+  const root = widget()?.shadowRoot; const list = root?.querySelector('.messages'); if (!list) return;
+  const have = list.querySelector('#nw-chips');
+  const ready = !sentAny && !resetting && list.querySelector('.message');
+  if (!ready) { have?.remove(); return; }
+  if (have) { if (list.lastElementChild !== have) list.append(have); return; }
+  const d = document.createElement('div'); d.id = 'nw-chips'; d.setAttribute('role', 'group'); d.setAttribute('aria-label', 'Quick options');
+  d.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;padding:8px 4px 12px;';
+  QUICK.forEach(([label, text]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+    b.style.cssText = 'font:600 14px Arial,sans-serif;background:#fff;color:#011546;border:1.5px solid #011546;border-radius:999px;padding:8px 14px;cursor:pointer;';
+    b.addEventListener('mouseenter', () => { b.style.background = '#011546'; b.style.color = '#fff'; });
+    b.addEventListener('mouseleave', () => { b.style.background = '#fff'; b.style.color = '#011546'; });
+    b.addEventListener('click', () => { sentAny = true; d.remove(); sendLine(text, null); });
+    d.append(b);
+  });
+  list.append(d);
+}
+setInterval(ensureChips, 500);
 const MAX_ID = 'nw-max-benefits';
 function ensureMaxBtn() {
   const root = widget()?.shadowRoot; const list = root?.querySelector('.messages'); if (!list) return;
@@ -465,7 +485,7 @@ async function sendLine(text, sc) {
 async function newConversation() {
   const w = widget(); if (!w) return; resetting = true;
   const cover = $('#reset-cover'); cover.hidden = false; w.setAttribute('data-resetting', '1');
-  feed.clear(); lastSaid = ''; sentLines.clear(); markSent(); activeScenario = null; const before = sessionId;
+  feed.clear(); lastSaid = ''; sentLines.clear(); markSent(); activeScenario = null; sentAny = false; const before = sessionId;
   try { w.close?.(); } catch { /* closed */ }
   await new Promise((r) => setTimeout(r, 600));
   try { await w.open?.(); } catch { /* reopened by handler */ }
@@ -538,7 +558,7 @@ function embedWidget() {
   const w = widget(); if (!w?.shadowRoot || w.dataset.embedded) return Boolean(w?.dataset.embedded);
   const sheet = new CSSStyleSheet(); sheet.replaceSync(EMBED_CSS);
   w.shadowRoot.adoptedStyleSheets = [...w.shadowRoot.adoptedStyleSheets, sheet]; w.dataset.embedded = '1'; w.open?.();
-  w.addEventListener('chat-closed', () => { waitingSince = 0; if (resetting) return; feed.clear(); sentLines.clear(); markSent(); setTimeout(() => w.open?.(), 400); });
+  w.addEventListener('chat-closed', () => { waitingSince = 0; if (resetting) return; sentAny = false; feed.clear(); sentLines.clear(); markSent(); setTimeout(() => w.open?.(), 400); });
   return true;
 }
 /* ------------------------------------------------------------------ Charts inside answers
