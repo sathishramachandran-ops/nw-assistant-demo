@@ -253,10 +253,11 @@ const SCENARIOS = [
       { say: () => 'I sent £1,200 by bank transfer on 9 December to a person called J Smith. They phoned me. I shared no codes. Send updates by email.', expect: 'A summary and "Go ahead?".', behind: 'Confirmation.' },
       { say: () => 'Yes', expect: 'A case id and safety advice. No card is blocked.', behind: 'Submit the fraud case.' },
     ] },
-  { id: 'ccspend', title: 'Credit card spend analyzer', summary: 'Insights from the last 30 days, then a Maximize benefits button for better cards.', only: ['AMH', 'TMB'],
+  { id: 'ccspend', title: 'Credit card spend analyzer', summary: 'Insights from the last 30 days, then a Maximize benefits button: 0% offers, interest savings and a repayment plan on the real card range.', only: ['AMH', 'TMB'],
     steps: [
       { say: (p) => `${who(p)} Analyse my credit card spending for the last month.`, expect: 'Total spend, a category table and short insights. A Maximize benefits button appears under the reply.', behind: 'Credit card specialist: spend analysis from the transaction history.' },
-      { say: () => 'Maximize benefits', expect: 'The best card for each category, a card comparison and example transactions. Same as clicking the button.', behind: 'Credit card specialist: reward comparison across the card range.' },
+      { say: () => 'Maximize benefits', expect: 'Interest and fee savings on the 0% balance transfer and purchase cards, a repayment plan and an eligibility note. Same as clicking the button.', behind: 'Credit card specialist: savings from the Nationwide card range, calculated in the database.' },
+      { say: () => 'Please check my eligibility for the Balance transfer credit card.', expect: 'A case id. The outcome arrives by email. No credit score impact.', behind: 'Credit card specialist: eligibility request case.' },
     ] },
   { id: 'mortgagecalc', title: 'Mortgage payment', summary: 'An exact payment from the calculator. No sign in.', only: null,
     steps: [
