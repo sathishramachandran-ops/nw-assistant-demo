@@ -149,12 +149,15 @@ footer.foot { color: var(--body); }
 .col-head { color: var(--body); }
 #reset-cover { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: #fff; color: #4e5262; font-size: 14px; }
 #reset-cover[hidden] { display: none; }
+.nav { display: inline-flex; gap: 6px; margin-left: 18px; }
+.nav a { font-weight: 600; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; color: #fff; text-decoration: none; padding: 4px 12px; border-radius: 999px; border: 1px solid #80838e; background: transparent; }
+.nav a.on { background: #fff; color: #011546; border-color: #fff; }
 </style>
 </head>
 <body>
 <header class="top">
   <div>
-    <div class="eyebrow">[ Demo · Self-service assistant ] <i></i></div>
+    <div class="eyebrow">[ Demo · Self-service assistant ] <i></i><span class="nav"><a class="on" href="./">Assistant chat</a><a href="journeys.html">Long-running journeys</a></span></div>
     <h1>Ask the assistant, and see how it answered</h1>
     <p class="lead">A live chat with the Artemis agent. The right panel shows each specialist and each tool behind an answer. Demo only, not the official site.</p>
   </div>
