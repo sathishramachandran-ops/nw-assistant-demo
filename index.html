@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Building society demo site</title>
+<style>
+:root{--navy:#1b1464;--red:#d9004c;--ink:#1a1a2e;--grey:#5b5b6b;--line:#e3e3ea;--bg:#f4f4f8}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:var(--ink);background:#fff}
+.demo{background:#fff4c2;color:#4a3b00;font-size:13px;text-align:center;padding:6px 12px}
+header{background:#fff;border-bottom:1px solid var(--line)}
+.top{display:flex;justify-content:space-between;align-items:center;max-width:1180px;margin:0 auto;padding:14px 20px}
+.logo{font-size:26px;font-weight:700;color:var(--navy);letter-spacing:-.5px}.logo span{color:var(--red)}
+.top a.login{background:var(--navy);color:#fff;text-decoration:none;padding:10px 20px;border-radius:24px;font-weight:700;font-size:14px}
+nav{background:var(--navy)}nav div{max-width:1180px;margin:0 auto;display:flex;gap:28px;padding:0 20px;overflow-x:auto}
+nav a{color:#fff;text-decoration:none;font-size:15px;padding:14px 0;white-space:nowrap;border-bottom:3px solid transparent}nav a:hover{border-color:var(--red)}
+.hero{background:linear-gradient(120deg,var(--navy),#3a2d9a);color:#fff}
+.hero div{max-width:1180px;margin:0 auto;padding:64px 20px}
+.hero h1{font-size:44px;line-height:1.1;margin:0 0 14px;max-width:640px}.hero p{font-size:18px;max-width:560px;margin:0 0 24px}
+.btn{display:inline-block;background:var(--red);color:#fff;text-decoration:none;border:0;padding:14px 26px;border-radius:28px;font-weight:700;font-size:16px;cursor:pointer}
+main{max-width:1180px;margin:0 auto;padding:40px 20px}
+h2{font-size:28px;color:var(--navy);margin:0 0 20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px}
+.card{background:var(--bg);border-radius:12px;padding:22px}.card h3{margin:0 0 8px;color:var(--navy);font-size:19px}.card p{margin:0 0 14px;color:var(--grey);font-size:15px;line-height:1.45}
+.card a{color:var(--red);font-weight:700;text-decoration:none;font-size:15px}
+.band{background:var(--bg);margin-top:30px}.band main{display:flex;gap:30px;align-items:center;flex-wrap:wrap}
+footer{background:var(--navy);color:#cfcfe8;font-size:13px;padding:28px 20px;text-align:center}
+</style></head><body>
+<div class="demo">Demo page for an AI assistant. Not the official site. No real accounts or data.</div>
+<header><div class="top"><div class="logo">Building<span>Society</span></div><a class="login" href="#">Log in</a></div>
+<nav><div><a href="#">Current accounts</a><a href="#">Savings and ISAs</a><a href="#">Mortgages</a><a href="#">Credit cards</a><a href="#">Loans</a><a href="#">Help and support</a></div></nav></header>
+<section class="hero"><div><h1>Your first home with a 1% deposit</h1><p>Work out what you can borrow and what you will pay each month.</p><button class="btn" onclick="openAsk()">Ask Assistant</button></div></section>
+<main><h2>What are you looking for today?</h2>
+<div class="grid">
+<div class="card"><h3>Mortgages</h3><p>Calculators, switching your deal, overpayments and stamp duty.</p><a href="#">Mortgage help</a></div>
+<div class="card"><h3>Current accounts</h3><p>Cards, payments, Direct Debits and fraud help.</p><a href="#">Account help</a></div>
+<div class="card"><h3>Savings and ISAs</h3><p>Rates, balances and your ISA allowance.</p><a href="#">Savings help</a></div>
+<div class="card"><h3>Credit cards and loans</h3><p>Balance transfers, settlement figures and repayments.</p><a href="#">Borrowing help</a></div>
+</div></main>
+<div class="band"><main><div><h2>Search for help</h2><p style="color:var(--grey);margin:0;max-width:520px">Report a lost card, check a scam or cancel a payment. Use Ask Assistant for a quick answer.</p></div><button class="btn" onclick="openAsk()">Ask Assistant</button></main></div>
+<footer>Demo only. This page is a mock-up for testing a chat assistant.</footer>
+
+
+<agent-widget id="aw" client-session-identifier="true" chat-enabled="true" voice-enabled="false" mode="chat" position="bottom-right"
+  theme='{"assistantName":"Assistant","launcherLabel":"Ask Assistant","launcherVariant":"icon-label","launcherShape":"circle","launcherIcon":"chat","launcherWelcomeEnabled":false,"primaryColor":"#d9004c","primaryHoverColor":"#b80040","primaryForegroundColor":"#ffffff","headerBackgroundColor":"#1b1464","headerTextColor":"#ffffff","userBubbleColor":"#1b1464","userBubbleTextColor":"#ffffff","assistantBubbleColor":"#f4f4f8","assistantBubbleTextColor":"#1a1a2e","fontFamily":"Arial, Helvetica, sans-serif","launcherBackgroundColor":"#d9004c"}'
+  show-branding="false" placeholder="Ask about a mortgage, card, payment or savings"></agent-widget>
+<script>
+const A={endpoint:'https://agents.kore.ai',projectId:'01a2641f-229f-7cf9-90b5-43ee327cb266',channelId:'01a2644a-a46c-7c44-b52d-7b461d9bb2d8',key:'pk_f255c1c3829eb6bd7fa54581f7be35244a5b4f348ed034a8'};
+const w=document.getElementById('aw');
+w.setAttribute('project-id',A.projectId);w.setAttribute('api-key',A.key);w.setAttribute('endpoint',A.endpoint);w.setAttribute('channel-id',A.channelId);
+const s=document.createElement('script');s.src=A.endpoint+'/api/sdk/embed/script';document.head.appendChild(s);
+/* Page buttons open the widget panel. */
+function openAsk(){const sdk=w.getSDK&&w.getSDK();try{if(w.open){w.open();return}}catch(e){}
+  try{if(sdk&&sdk.open){sdk.open();return}}catch(e){}
+}
+</script></body></html>
