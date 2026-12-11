@@ -147,6 +147,8 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 a { color: var(--blue); }
 footer.foot { color: var(--body); }
 .col-head { color: var(--body); }
+#reset-cover { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: #fff; color: #4e5262; font-size: 14px; }
+#reset-cover[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -173,7 +175,7 @@ footer.foot { color: var(--body); }
   <section class="col" aria-label="Chat">
     <div class="col-head label">Conversation <button class="btn" id="new-chat" type="button">New conversation</button></div>
     <div class="surface" style="flex:1">
-    <div class="widget-host">
+    <div class="widget-host"><div id="reset-cover" hidden>Starting a new conversation with Arti…</div>
       <agent-widget
         client-session-identifier="true"
         chat-enabled="true"
@@ -440,15 +442,21 @@ async function sendLine(text, sc) {
 }
 async function newConversation() {
   const w = widget(); if (!w) return; resetting = true;
+  const cover = $('#reset-cover'); cover.hidden = false; w.setAttribute('data-resetting', '1');
   feed.clear(); lastSaid = ''; sentLines.clear(); markSent(); activeScenario = null; const before = sessionId;
   try { w.close?.(); } catch { /* closed */ }
-  await new Promise((r) => setTimeout(r, 500));
+  await new Promise((r) => setTimeout(r, 600));
   try { await w.open?.(); } catch { /* reopened by handler */ }
   const t0 = Date.now();
-  while (Date.now() - t0 < 15000) { await new Promise((r) => setTimeout(r, 300)); bindSdk(); if (sessionId && sessionId !== before) break; }
-  resetting = false;
+  while (Date.now() - t0 < 15000) {
+    await new Promise((r) => setTimeout(r, 300)); bindSdk();
+    const up = w.shadowRoot && w.shadowRoot.querySelector('.widget-container');
+    if (!up) { try { await w.open?.(); } catch { /* retry */ } continue; }
+    if (sessionId && sessionId !== before) break;
+  }
+  await new Promise((r) => setTimeout(r, 400));
+  w.removeAttribute('data-resetting'); cover.hidden = true; resetting = false;
 }
-
 /* ------------------------------------------------------------------ Embedding the widget in the middle panel
    The SDK has no inline mode. Its shadow root is open, so an adopted style sheet makes it fill the panel. */
 const EMBED_CSS = `
@@ -464,6 +472,7 @@ const EMBED_CSS = `
   .header-title::after { content: "Arti"; font-size: 15px; font-weight: 600; }
   .header-btn { color: #80838e !important; }
   .widget-container { width: 100% !important; height: 100% !important; max-height: none !important; margin: 0 !important; border-radius: 12px !important; box-shadow: none !important; animation: none !important; }
+  :host([data-resetting]) .launcher-stack, :host([data-resetting]) .panel-launcher { display: none !important; }
   .panel-launcher, .resize-handle, .minimize-btn, .maximize-btn, .live-sync-notice, .mode-toggle { display: none !important; }
   .header { border-bottom: 1px solid #e6e6e8 !important; }
   .header-actions { display: none !important; }
