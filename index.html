@@ -253,6 +253,11 @@ const SCENARIOS = [
       { say: () => 'I sent £1,200 by bank transfer on 9 December to a person called J Smith. They phoned me. I shared no codes. Send updates by email.', expect: 'A summary and "Go ahead?".', behind: 'Confirmation.' },
       { say: () => 'Yes', expect: 'A case id and safety advice. No card is blocked.', behind: 'Submit the fraud case.' },
     ] },
+  { id: 'ccspend', title: 'Credit card spend analyzer', summary: 'Insights from the last 30 days, then a Maximize benefits button for better cards.', only: ['AMH', 'TMB'],
+    steps: [
+      { say: (p) => `${who(p)} Analyse my credit card spending for the last month.`, expect: 'Total spend, a category table and short insights. A Maximize benefits button appears under the reply.', behind: 'Credit card specialist: spend analysis from the transaction history.' },
+      { say: () => 'Maximize benefits', expect: 'The best card for each category, a card comparison and example transactions. Same as clicking the button.', behind: 'Credit card specialist: reward comparison across the card range.' },
+    ] },
   { id: 'mortgagecalc', title: 'Mortgage payment', summary: 'An exact payment from the calculator. No sign in.', only: null,
     steps: [
       { say: () => 'What would my monthly payment be on a £250,000 mortgage at 4.5% over 25 years?', expect: 'The exact monthly payment and a stress test.', behind: 'Mortgage specialist: repayment calculator.' },
@@ -288,8 +293,8 @@ function renderPersona() {
   row.append(el('div', 'hint', `Signs in as ${persona.email}. Date of birth ${persona.dob}.`));
 }
 function renderScenarios() {
-  const root = $('#scenarios'); const openId = root.querySelector('.sc.open')?.dataset.id ?? SCENARIOS.find((s) => !s.only || s.only === persona.id).id; root.innerHTML = '';
-  SCENARIOS.filter((s) => !s.only || s.only === persona.id).forEach((sc, k) => {
+  const root = $('#scenarios'); const mine = (s) => !s.only || [].concat(s.only).includes(persona.id); const openId = root.querySelector('.sc.open')?.dataset.id ?? SCENARIOS.find(mine).id; root.innerHTML = '';
+  SCENARIOS.filter(mine).forEach((sc, k) => {
     const card = el('article', `sc${sc.id === openId ? ' open' : ''}`); card.dataset.id = sc.id;
     const head = el('button', 'sc-head'); head.type = 'button';
     head.append(el('span', 'sc-n', String(k + 1).padStart(2, '0')), el('span', 'sc-t', sc.title));
@@ -367,7 +372,7 @@ const SPECIALISTS = {
   Mortgage_Agent: ["nw_verify_customer", "nw_mortgage_details", "nw_switch_eligibility", "nw_mortgage_options", "nw_calc_repayment", "nw_calc_borrow", "nw_calc_overpay", "nw_calc_switch", "nw_calc_stamp_duty", "nw_request_statement"],
   Accounts_Cards_Agent: ["nw_verify_customer", "nw_account_overview", "nw_account_transactions", "nw_card_list", "nw_card_action", "nw_payment_list", "nw_cancel_payment"],
   Savings_ISA_Agent: ["nw_savings_overview", "nw_savings_products"],
-  Credit_Card_Agent: ["nw_credit_card_summary", "nw_cc_offers_list", "nw_bt_quote"],
+  Credit_Card_Agent: ["nw_credit_card_summary", "nw_cc_spend_summary", "nw_cc_recommend", "nw_cc_offers_list", "nw_bt_quote"],
   Loans_Agent: ["nw_loan_details", "nw_loan_settlement", "nw_loan_quote"],
   Support_Agent: ["nw_create_case"],
 };
@@ -391,7 +396,7 @@ function bindSdk() {
     if (window.__rmDebug) (window.__rmLog ||= []).push({ role: m.role, id: m.id, text: clip(text, 120), meta: m.metadata });
     if (m.role === 'user') {
       if (seenUser.has(m.id)) return; seenUser.add(m.id);
-      waitingSince = Date.now(); waitText = ''; turnStart = (sendAt && Date.now() - sendAt < 180000) ? sendAt : Date.now();
+      maxOffer = false; waitingSince = Date.now(); waitText = ''; turnStart = (sendAt && Date.now() - sendAt < 180000) ? sendAt : Date.now();
       const t = turnsUI.start(isPlaceholder(text) ? lastSent : text);
       let tries = 0;
       const fill = () => {
@@ -407,6 +412,7 @@ function bindSdk() {
       const agent = m.metadata?.agentName;
       if (agent && lastAgent && agent !== lastAgent) feed.add({ label: 'Artemis', title: 'Hand-off', detail: `${lastAgent.replace(/_/g, ' ')} → ${agent.replace(/_/g, ' ')}` });
       if (agent) { turnsUI.agent(agent); lastAgent = agent; }
+      maxOffer = /^\s*(\*\*)?Spend analysis/i.test(text);
       toolsIn(m.metadata).forEach((x) => turnsUI.tool(x));
       const ms = turnStart ? Date.now() - turnStart : undefined;
       const can = SPECIALISTS[agent];
@@ -431,6 +437,21 @@ function bindSdk() {
   on(chat, 'statusClear', () => { waitText = ''; lastStatus = ''; });
   on(chat, 'error', ({ error }) => { waitingSince = 0; feed.add({ kind: 'error', label: 'Error', title: 'Chat error', detail: clip(error?.message ?? error) }); });
 }
+let maxOffer = false;
+const MAX_ID = 'nw-max-benefits';
+function ensureMaxBtn() {
+  const root = widget()?.shadowRoot; const list = root?.querySelector('.messages'); if (!list) return;
+  const have = list.querySelector('#' + MAX_ID);
+  if (!maxOffer) { have?.remove(); return; }
+  if (have) { if (list.lastElementChild !== have) list.append(have); return; }
+  const wrap = document.createElement('div'); wrap.id = MAX_ID; wrap.style.cssText = 'padding:4px 0 12px;';
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Maximize benefits →';
+  b.style.cssText = 'font:600 14px Arial,sans-serif;background:#011546;color:#fff;border:0;border-radius:999px;padding:10px 18px;cursor:pointer;';
+  b.addEventListener('mouseenter', () => { b.style.background = '#2952b2'; }); b.addEventListener('mouseleave', () => { b.style.background = '#011546'; });
+  b.addEventListener('click', () => { maxOffer = false; wrap.remove(); sendLine('Maximize benefits', null); });
+  wrap.append(b); list.append(wrap);
+}
+setInterval(ensureMaxBtn, 600);
 function markSent() { document.querySelectorAll('.step').forEach((s) => { const t = s.querySelector('.say').textContent.slice(1, -1); s.classList.toggle('done', sentLines.has(t)); }); }
 
 async function sendLine(text, sc) {
