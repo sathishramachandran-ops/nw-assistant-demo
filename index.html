@@ -114,6 +114,39 @@ header.top { background: #011546; color: #fff; margin-bottom: 16px; }
 header.top h1, header.top .lead, header.top .eyebrow { color: #fff; }
 header.top .wordmark { color: #fff; }
 footer.foot { color: #4e5262; }
+/* Nationwide palette applied by role */
+:root { --navy:#011546; --blue:#2952b2; --red:#f9383d; --ink:#02081e; --body:#4e5262; --focus:#91b1ff; --err:#da1e28; --errbg:#fdf4f4; --errline:#e1898b; --panel:#f3f3f5; --plaque:#f1f5ff; --line:#e6e6e8; --mid:#80838e; --lite:#ccced2; }
+body { background: var(--plaque); color: var(--ink); }
+.label, .lead, .sc-sum, .expect, .t-out, .ev .detail, .tag { color: var(--body); }
+.behind, .note, .hint, .t-time, .t-dur, .ev time, .src-state, .mid-foot, .sc-n, .pbtn span, .empty { color: var(--mid); }
+.surface, .tcard, .pbtn, .say { background: #fff; border-color: var(--line); }
+.pbtn.on { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
+.pbtn.on b { color: var(--blue); }
+.sc { border-color: var(--lite); }
+.sc:last-of-type { border-bottom-color: var(--lite); }
+.sc.open .sc-t { box-shadow: inset 0 -2px 0 var(--blue); color: var(--ink); }
+.say:hover, .btn:hover { border-color: var(--blue); }
+.say::after { color: var(--blue); }
+.step.done .say { background: var(--plaque); color: var(--body); }
+.btn { border-color: var(--lite); color: var(--navy); }
+.btn.solid { background: var(--navy); border-color: var(--navy); color: #fff; }
+.eyebrow i { background: var(--red); }
+.node { background: var(--navy); color: #fff; }
+.tcard.working { border-color: var(--blue); }
+.tag { background: var(--panel); border-color: var(--line); }
+.tag b { color: var(--navy); }
+.chip { background: var(--navy); color: #fff; }
+.chip.data { background: #fff; color: var(--blue); border: 1px solid var(--blue); }
+.chip.err { background: var(--err); color: #fff; }
+.ev { border-top-color: var(--line); }
+.ev pre { background: var(--panel); }
+.ev .title { color: var(--ink); }
+.arrow { color: var(--mid); }
+input:focus, .emailrow input:focus { outline: 2px solid var(--focus); border-color: var(--blue); }
+button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+a { color: var(--blue); }
+footer.foot { color: var(--body); }
+.col-head { color: var(--body); }
 </style>
 </head>
 <body>
