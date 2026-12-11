@@ -65,7 +65,7 @@ function openAsk(){const sdk=w.getSDK&&w.getSDK();try{if(w.open){w.open();return
 /* SDK-level quick buttons: injected into the widget chat, not sent by the agent. */
 const QUICK=[['Mortgage payment','Calculate my mortgage payment'],['Switch my mortgage deal','I want to switch my mortgage deal'],['Block a lost or stolen card','I need to block my card'],['Report fraud','I think I am a victim of fraud'],['Savings and ISAs','Tell me about savings and ISAs'],['Credit card','I have a credit card question'],['Loans','I have a loan question'],['Request a statement','I need a statement']];
 function sendQuick(t){const c=(w.chat)||(w.getSDK&&w.getSDK()&&w.getSDK().chat&&w.getSDK().chat());if(c&&c.send)c.send(t)}
-function addChips(){const r=w.shadowRoot;if(!r)return;const m=r.querySelector('.messages');if(!m||m.querySelector('.nw-chips'))return;
+function addChips(){const r=w.shadowRoot;if(!r)return;const m=r.querySelector('.messages');if(!m)return;const ex=m.querySelector('.nw-chips');if(ex){if(m.lastElementChild!==ex)m.appendChild(ex);return}if(!m.querySelector('.message'))return;
   if(m.querySelector('.message.user,[class*="user"]')&&m.querySelectorAll('[class*="message"]').length>3)return;
   if(!r.querySelector('#nw-chip-css')){const st=document.createElement('style');st.id='nw-chip-css';st.textContent='.nw-chips{display:flex;flex-wrap:wrap;gap:8px;padding:8px 4px 12px}.nw-chip{border:1.5px solid #011546;color:#011546;background:#fff;border-radius:999px;padding:8px 14px;font:600 14px Arial,Helvetica,sans-serif;cursor:pointer}.nw-chip:hover{background:#011546;color:#fff}';r.appendChild(st)}
   const d=document.createElement('div');d.className='nw-chips';d.setAttribute('role','group');d.setAttribute('aria-label','Quick options');
