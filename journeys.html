@@ -330,7 +330,7 @@ const T = (role) => A('comp', role, 'Inbox');
 const SY = () => A('sys', 'System', '');
 const WF = {
   fraud: {
-    n: 1, artemis: 'NW_Fraud_Investigation', title: 'Fraud investigation', who: 'Starts when the assistant registers a fraud case',
+    n: 1, artemis: 'NW_Fraud_Investigation', ver: 'v1.0.1', title: 'Fraud investigation', who: 'Starts when the assistant registers a fraud case',
     summary: 'Scores the case with a fraud model and AML screening, and an AI agent writes insights for the fraud team. The team contains the loss, confirms the facts, then recalls the money or raises a chargeback. A decision, a payment, a letter and a 7 day account watch follow.',
     branches: ['An AML hit on the payee goes to the financial crime team first.', 'Payment scams go to a payee bank recall. Card fraud goes to a chargeback.', 'An unreachable customer closes the case after 2 days.', 'A decline needs a written reason.', 'Payments of 10,000 or more need a second approver.'],
     input: ['case, customer, payee and amount come', 'from the sample case you pick below'],
@@ -715,7 +715,7 @@ function paint() {
   else if (run.status === 'waiting') { state.className = 'state waiting'; state.textContent = 'Waiting for someone'; }
   else { state.className = 'state running'; state.textContent = 'Running'; }
   const out = $('#g-outcome'); out.style.display = run?.status === 'completed' ? 'block' : 'none'; out.textContent = run?.outcome ? `Outcome: ${run.outcome}` : '';
-  $('#g-foot').textContent = run ? `Run started ${clock(new Date(run.startedAt))} · Artemis workflow ${WF[selected].artemis} v1.0.0 · durable` : 'Press Start run. Each step lights up as the workflow runs. Grey branches are paths not taken.';
+  $('#g-foot').textContent = run ? `Run started ${clock(new Date(run.startedAt))} · Artemis workflow ${WF[selected].artemis} ${WF[selected].ver || 'v1.0.0'} · durable` : 'Press Start run. Each step lights up as the workflow runs. Grey branches are paths not taken.';
 }
 
 /* ---------- Right: inbox, checklist, log */
