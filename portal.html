@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Meridian customer portal (demo)</title>
+<style>
+:root{--navy:#011546;--red:#f9383d;--ink:#02081e;--grey:#4e5262;--line:#e6e6e8;--blue:#2952b2;--plaque:#f1f5ff;--off:#f3f3f5}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:var(--grey);background:#fff;font-size:18px;line-height:1.4}
+a{color:var(--navy)}.wrap{max-width:1260px;margin:0 auto;padding:0 32px}
+.demo{background:#fff4c2;color:#4a3b00;font-size:13px;text-align:center;padding:6px 12px}
+.ctx{background:var(--plaque);font-size:15px}.ctx .wrap{display:flex;gap:24px;padding-top:8px;padding-bottom:8px}.ctx a{text-decoration:none;font-weight:700}
+header{background:var(--navy);color:#fff}
+.top{display:flex;align-items:center;gap:24px;padding:16px 32px;max-width:1260px;margin:0 auto;flex-wrap:wrap}
+.logo{font-size:28px;font-weight:700;letter-spacing:-.5px;color:#fff;display:flex;align-items:center;gap:8px}.logo i{display:inline-block;width:26px;height:26px;background:var(--red);border-radius:13px 13px 0 0}
+.search{flex:1;min-width:200px;max-width:300px;background:#fff;border-radius:4px;display:flex;overflow:hidden}.search input{flex:1;border:0;padding:10px 12px;font-size:16px;min-width:0}.search b{padding:10px 12px;color:var(--blue)}
+.util{display:flex;gap:20px;margin-left:auto;align-items:center;font-size:16px;font-weight:700}.util a{color:#fff;text-decoration:none}
+.login{background:#fff;color:var(--navy)!important;border:2px solid var(--navy);padding:8px 18px;border-radius:4px}
+.prim{border-top:1px solid #1c2c5e}.prim .wrap{display:flex;justify-content:space-between;overflow-x:auto}.prim a{color:#fff;text-decoration:none;padding:14px 6px;font-size:18px;white-space:nowrap;border-bottom:3px solid transparent}.prim a:hover{border-color:var(--red)}
+.hero{background:var(--navy);color:#fff;position:relative}.hero .wrap{display:grid;grid-template-columns:1.2fr 1fr;gap:32px;align-items:center;padding-top:56px;padding-bottom:56px}
+.hero h1{font-size:60px;line-height:1.1;margin:0 0 20px;font-weight:400;font-family:Georgia,"Times New Roman",serif}.hero h1 em{color:var(--red);font-style:normal}.hero p{font-size:22px;color:#fff;margin:0 0 24px;max-width:560px}
+.btn{display:inline-block;background:#fff;color:var(--navy);text-decoration:none;border:0;padding:10px 24px;border-radius:4px;font-weight:700;font-size:18px;cursor:pointer;font-family:inherit}
+.btn.dk{background:var(--navy);color:#fff}.btn.out{background:#fff;border:2px solid var(--navy);color:var(--navy)}
+.panel{aspect-ratio:1/1;max-width:380px;justify-self:end;width:100%;border-radius:16px;background:linear-gradient(140deg,#2952b2,#91b1ff 55%,#f9383d);display:flex;align-items:flex-end;padding:24px;color:#fff;font-weight:700;font-size:20px}
+h2{font-size:40px;line-height:1.1;color:var(--ink);font-weight:500;margin:0 0 24px}h3{color:var(--ink);font-weight:500;font-size:28px;margin:0 0 12px}
+.sec{padding:48px 0}
+.icons{display:grid;grid-template-columns:repeat(7,1fr);gap:16px;text-align:center}.icons a{text-decoration:none;font-weight:700;font-size:18px}.icons span{display:flex;width:64px;height:64px;border-radius:50%;background:var(--plaque);margin:0 auto 10px;align-items:center;justify-content:center;font-size:26px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:32px}.act{background:var(--off);border-radius:16px;padding:32px}.act p{margin:0 0 14px}
+.app{background:var(--navy);color:#fff}.app .wrap{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:center;padding-top:48px;padding-bottom:48px}.app h2,.app li{color:#fff}.app ul{list-style:none;padding:0;margin:0 0 24px}.app li{padding-left:34px;position:relative;margin:10px 0}.app li:before{content:"\2713";position:absolute;left:0;color:#5cc83a;font-weight:700}
+.phone{height:300px;border-radius:16px;background:linear-gradient(160deg,#2952b2,#011546);border:1px solid #2c3d78}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:32px}.pl{background:var(--plaque);border-radius:16px;padding:32px}.ob{background:var(--off);border-radius:16px;padding:32px}
+.ob .s{background:#fff;border:1px solid #80838e;border-radius:4px;display:flex;margin:0 0 16px}.ob .s input{flex:1;border:0;padding:10px 12px;font-size:18px}.ob ul{padding-left:20px;margin:8px 0 0}
+footer{background:var(--navy);color:#cfd6ee;font-size:15px}footer .wrap{padding-top:40px;padding-bottom:40px}
+.fcols{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;margin-bottom:24px}.fcols b{display:block;color:#fff;font-size:18px;margin-bottom:10px}.fcols a{display:block;color:#cfd6ee;text-decoration:none;margin:6px 0}
+@media(max-width:820px){.hero .wrap,.cards,.app .wrap,.two{grid-template-columns:1fr}.icons{grid-template-columns:repeat(2,1fr)}.fcols{grid-template-columns:1fr 1fr}.hero h1{font-size:40px}.panel{justify-self:start}.prim .wrap{gap:14px}}
+</style></head><body>
+<style>.dnav{background:#02081e;display:flex;gap:6px;padding:8px 16px;align-items:center;font:600 11.5px Arial,sans-serif;letter-spacing:.04em;text-transform:uppercase}.dnav span{color:#9aa3c7;margin-right:10px}.dnav a{color:#fff;text-decoration:none;padding:4px 12px;border-radius:999px;border:1px solid #80838e}.dnav a.on{background:#fff;color:#011546;border-color:#fff}</style><div class="dnav"><span>[ Demo ]</span><a href="./">Assistant chat</a><a href="journeys.html">Long-running journeys</a><a class="on" href="portal.html">Customer portal</a></div>
+<div class="demo">Demo page for an AI assistant. Not the official site. No real accounts or data.</div>
+<div class="ctx"><div class="wrap"><a href="#">Personal</a><a href="#" style="font-weight:400">Business</a></div></div>
+<header><div class="top"><div class="logo"><i></i>Meridian</div>
+<div class="search"><input placeholder="Search" aria-label="Search"><b>&#128269;</b></div>
+<div class="util"><a href="#">Branch</a><a href="#">Contact</a><a href="#">Help</a><a class="login" href="#">Log in</a></div></div>
+<nav class="prim"><div class="wrap"><a href="#">Current accounts</a><a href="#">Savings and ISAs</a><a href="#">Mortgages</a><a href="#">Loans</a><a href="#">Credit cards</a><a href="#">Insurance</a><a href="#">Supporting you</a><a href="#">Why us</a></div></nav></header>
+<section class="hero"><div class="wrap"><div><h1>Get rewarded for <em>everyday</em> banking</h1><p>Earn cashback on debit card spending and Direct Debits. Terms apply.</p><button class="btn" onclick="openAsk()">Ask Assistant</button></div><div class="panel">Everyday account</div></div></section>
+<section class="sec"><div class="wrap"><h2 style="text-align:center">What are you looking for today?</h2>
+<div class="icons"><a href="#"><span>&#127974;</span>Current accounts</a><a href="#"><span>&#127968;</span>Mortgages</a><a href="#"><span>&#128176;</span>Savings and ISAs</a><a href="#"><span>&#128737;</span>Insurance</a><a href="#"><span>&#128181;</span>Loans</a><a href="#"><span>&#128179;</span>Credit cards</a><a href="#"><span>&#128200;</span>Investments</a></div></div></section>
+<section class="sec" style="padding-top:0"><div class="wrap"><div class="cards">
+<div class="act"><h3>Check if it is a scam</h3><p>If you are suspicious about a payment from your current account, call us or visit a branch.</p><p>Our scam check is free and open 24/7.</p><a href="#">More about scam checks</a></div>
+<div class="act"><h3>Your first home with a 1% deposit</h3><p>Our 1% deposit mortgage could help you buy your first home sooner, with less to save upfront.</p><p>Eligibility and lending criteria apply.</p><a href="#">Explore our 1% deposit mortgage</a></div></div></div></section>
+<section class="app"><div class="wrap"><div class="phone" aria-hidden="true"></div><div><h2>The mobile app</h2><p style="color:#fff">Banking on our app is simple, easy and secure.</p><ul><li>View your debit card details and PIN</li><li>Freeze or unfreeze your debit card if it is lost or stolen</li><li>Check your credit score</li></ul><a class="btn" href="#">Explore and download our app</a></div></div></section>
+<section class="sec"><div class="wrap"><div class="two">
+<div class="pl"><h2>Internet banking</h2><p>Check your balances or manage your payments all in one place.</p><p><a class="btn dk" href="#">Log into the internet bank</a></p><p><a class="btn out" href="#">Register for the internet bank</a></p></div>
+<div class="ob"><h2>Search for help</h2><div class="s"><input placeholder="Search" aria-label="Search for help"></div><p>Popular searches:</p><ul><li><a href="#">Check your savings interest rate</a></li><li><a href="#">Fraud and security</a></li><li><a href="#">All help topics</a></li></ul><p><button class="btn dk" onclick="openAsk()">Ask Assistant</button></p></div></div></div></section>
+<footer><div class="wrap"><div class="fcols"><div><b>Products and services</b><a href="#">Current accounts</a><a href="#">Savings and ISAs</a><a href="#">Mortgages</a><a href="#">Loans</a><a href="#">Credit cards</a></div><div><b>Media and partners</b><a href="#">Media centre</a><a href="#">News and stories</a><a href="#">Investor relations</a></div><div><b>Site and policies</b><a href="#">Cookies and privacy</a><a href="#">Accessibility</a></div><div><b>More from us</b><a href="#">Careers</a><a href="#">Business banking</a></div></div>
+<div>Demo only. Meridian is a fictional brand. This page is a mock-up for testing a chat assistant. It is not a real building society and holds no real accounts.</div></div></footer>
+<agent-widget id="aw" client-session-identifier="true" chat-enabled="true" voice-enabled="false" mode="chat" position="bottom-right"
+  theme='{"assistantName":"Arti","launcherLabel":"Ask Assistant","launcherVariant":"icon-label","launcherShape":"circle","launcherIcon":"chat","launcherWelcomeEnabled":true,"launcherWelcomeMessage":"Hi, I\u0027m Arti, Meridian\u0027s virtual assistant. I\u0027m here to help.","primaryColor":"#d9004c","primaryHoverColor":"#b80040","primaryForegroundColor":"#ffffff","headerBackgroundColor":"#1b1464","headerTextColor":"#ffffff","userBubbleColor":"#1b1464","userBubbleTextColor":"#ffffff","assistantBubbleColor":"#f4f4f8","assistantBubbleTextColor":"#1a1a2e","fontFamily":"Arial, Helvetica, sans-serif","launcherBackgroundColor":"#d9004c"}'
+  show-branding="false" placeholder="Ask about a mortgage, card, payment or savings"></agent-widget>
+<script>
+const A={endpoint:'https://agents.kore.ai',projectId:'01a2641f-229f-7cf9-90b5-43ee327cb266',channelId:'01a2644a-a46c-7c44-b52d-7b461d9bb2d8',key:'pk_f255c1c3829eb6bd7fa54581f7be35244a5b4f348ed034a8'};
+const w=document.getElementById('aw');
+w.setAttribute('project-id',A.projectId);w.setAttribute('api-key',A.key);w.setAttribute('endpoint',A.endpoint);w.setAttribute('channel-id',A.channelId);
+const s=document.createElement('script');s.src=A.endpoint+'/api/sdk/embed/script';document.head.appendChild(s);
+/* Page buttons open the widget panel. */
+function openAsk(){const sdk=w.getSDK&&w.getSDK();try{if(w.open){w.open();return}}catch(e){}
+  try{if(sdk&&sdk.open){sdk.open();return}}catch(e){}
+}
+/* SDK-level quick buttons: injected into the widget chat, not sent by the agent. */
+const QUICK=[['Mortgage payment','Calculate my mortgage payment'],['Switch my mortgage deal','I want to switch my mortgage deal'],['Block a lost or stolen card','I need to block my card'],['Report fraud','I think I am a victim of fraud'],['Savings and ISAs','Tell me about savings and ISAs'],['Credit card','I have a credit card question'],['Loans','I have a loan question'],['Request a statement','I need a statement']];
+function sendQuick(t){const c=(w.chat)||(w.getSDK&&w.getSDK()&&w.getSDK().chat&&w.getSDK().chat());if(c&&c.send)c.send(t)}
+function addChips(){const r=w.shadowRoot;if(!r)return;const m=r.querySelector('.messages');if(!m||m.querySelector('.nw-chips'))return;
+  if(m.querySelector('.message.user,[class*="user"]')&&m.querySelectorAll('[class*="message"]').length>3)return;
+  if(!r.querySelector('#nw-chip-css')){const st=document.createElement('style');st.id='nw-chip-css';st.textContent='.nw-chips{display:flex;flex-wrap:wrap;gap:8px;padding:8px 4px 12px}.nw-chip{border:1.5px solid #1b1464;color:#1b1464;background:#fff;border-radius:999px;padding:8px 14px;font:600 14px Arial,Helvetica,sans-serif;cursor:pointer}.nw-chip:hover{background:#1b1464;color:#fff}';r.appendChild(st)}
+  const d=document.createElement('div');d.className='nw-chips';d.setAttribute('role','group');d.setAttribute('aria-label','Quick options');
+  QUICK.forEach(([l,t])=>{const b=document.createElement('button');b.className='nw-chip';b.textContent=l;b.onclick=()=>{d.remove();sendQuick(t)};d.appendChild(b)});
+  m.appendChild(d);m.scrollTop=m.scrollHeight}
+new MutationObserver(()=>{const r=w.shadowRoot;if(r&&!w._nwobs){w._nwobs=1;new MutationObserver(addChips).observe(r,{childList:true,subtree:true});addChips()}}).observe(w,{attributes:true,childList:true,subtree:true});
+setInterval(()=>{const r=w.shadowRoot;if(r&&!w._nwobs){w._nwobs=1;new MutationObserver(addChips).observe(r,{childList:true,subtree:true})}},500);
+</script></body></html>
