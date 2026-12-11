@@ -161,12 +161,12 @@ footer.foot { color: var(--body); }
 </header>
 
 <div class="layout">
-  <section class="col" aria-label="Sample conversations">
+  <section class="col" aria-label="AI Agent use cases">
     <div class="col-head label">Who is asking</div>
     <div class="col-body">
       <div class="persona" id="persona"></div>
       <div class="emailrow" id="emailrow"></div>
-      <div class="col-head label" style="padding-top:2px">Sample conversations</div>
+      <div class="col-head label" style="padding-top:2px">AI Agent use cases</div>
       <div id="scenarios"></div>
       <p class="note">Everything is sample data. Card blocks, cases and requests write to demo data only.</p>
     </div>
@@ -258,6 +258,34 @@ const SCENARIOS = [
       { say: (p) => `${who(p)} Analyse my credit card spending for the last month.`, expect: 'Total spend, a category table and short insights. A Maximize benefits button appears under the reply.', behind: 'Credit card specialist: spend analysis from the transaction history.' },
       { say: () => 'Maximize benefits', expect: 'Interest and fee savings on the 0% balance transfer and purchase cards, a repayment plan and an eligibility note. Same as clicking the button.', behind: 'Credit card specialist: savings from the Nationwide card range, calculated in the database.' },
       { say: () => 'Please check my eligibility for the Balance transfer credit card.', expect: 'A case id. The outcome arrives by email. No credit score impact.', behind: 'Credit card specialist: eligibility request case.' },
+    ] },
+  { id: 'ccbill', title: 'Credit card bill and payment', summary: 'Balance, minimum payment and due date, and how the balance builds up.', only: ['AMH', 'TMB'],
+    steps: [
+      { say: (p) => `${who(p)} What is my credit card bill and what payment do I need to make?`, expect: 'Balance, minimum payment, payment date, and the split between recent spend and the amount brought forward.', behind: 'Credit card specialist: card summary from the database.' },
+    ] },
+  { id: 'cctx', title: 'Credit card transactions', summary: 'The last 30 days of card transactions.', only: ['AMH', 'TMB'],
+    steps: [
+      { say: (p) => `${who(p)} Show my credit card transaction history.`, expect: 'A table of dates, merchants, categories and amounts, with a total.', behind: 'Credit card specialist: transaction list.' },
+    ] },
+  { id: 'btquote', title: 'Balance transfer cost', summary: 'Fee, monthly payment and available credit for a transfer.', only: ['AMH', 'TMB'],
+    steps: [
+      { say: (p) => `${who(p)} How much would a £1,000 balance transfer to my credit card cost?`, expect: 'The 2.99% fee, the monthly payment over the 0% period and the available credit.', behind: 'Credit card specialist: balance transfer quote.' },
+    ] },
+  { id: 'overpay', title: 'Mortgage overpayment', summary: 'Check the allowance, the interest saved and the new term.', only: ['AMH', 'PRN', 'TMB'],
+    steps: [
+      { say: (p) => `${who(p)} Can I overpay my mortgage by £3,000 this year without a charge?`, expect: 'Whether the overpayment is within the yearly allowance, the interest saved and the term reduced.', behind: 'Mortgage specialist: overpayment calculation.' },
+    ] },
+  { id: 'isaallow', title: 'ISA allowance', summary: 'How much of this year\'s allowance is used.', only: 'AMH',
+    steps: [
+      { say: (p) => `${who(p)} How much of my ISA allowance have I used this tax year?`, expect: 'The amount used and the full allowance.', behind: 'Savings specialist: ISA allowance.' },
+    ] },
+  { id: 'loansettle', title: 'Loan settlement figure', summary: 'The cost of paying a loan off early.', only: ['AMH', 'DAO'],
+    steps: [
+      { say: (p) => `${who(p)} What is my personal loan settlement figure if I pay it off early?`, expect: 'An estimate with interest to date and the early settlement charge.', behind: 'Loans specialist: settlement calculation.' },
+    ] },
+  { id: 'hardship', title: 'Struggling to pay', summary: 'A supportive reply and a case for a colleague. This one needs a person.', only: null,
+    steps: [
+      { say: (p) => `${who(p)} I am struggling to keep up with my payments this month.`, expect: 'A supportive reply and a case id for a colleague to follow up.', behind: 'Support specialist: financial support case.' },
     ] },
   { id: 'mortgagecalc', title: 'Mortgage payment', summary: 'An exact payment from the calculator. No sign in.', only: null,
     steps: [
@@ -397,13 +425,13 @@ function bindSdk() {
     if (window.__rmDebug) (window.__rmLog ||= []).push({ role: m.role, id: m.id, text: clip(text, 120), meta: m.metadata });
     if (m.role === 'user') {
       if (seenUser.has(m.id)) return; seenUser.add(m.id);
-      sentAny = true; maxOffer = false; waitingSince = Date.now(); waitText = ''; turnStart = (sendAt && Date.now() - sendAt < 180000) ? sendAt : Date.now();
+      if (!isPlaceholder(text)) sentAny = true; maxOffer = false; waitingSince = Date.now(); waitText = ''; turnStart = (sendAt && Date.now() - sendAt < 180000) ? sendAt : Date.now();
       const t = turnsUI.start(isPlaceholder(text) ? lastSent : text);
       let tries = 0;
       const fill = () => {
         const stored = (chat.getMessages?.() ?? []).find((x) => x.id === m.id); const said = String(stored?.content ?? '');
         if (isPlaceholder(said) && tries++ < 10) return setTimeout(fill, 300);
-        const final = isPlaceholder(said) ? lastSent : said; turnsUI.setSaid(t, final); lastSaid = final; sentLines.add(final); markSent();
+        const final = isPlaceholder(said) ? lastSent : said; if (final) sentAny = true; turnsUI.setSaid(t, final); lastSaid = final; sentLines.add(final); markSent();
         feed.add({ label: 'User', title: 'User said', detail: clip(final, 300) });
       };
       setTimeout(fill, 200);
@@ -655,7 +683,6 @@ function enrichCharts(root) {
   root.querySelectorAll('.message table:not([data-rm])').forEach((tb) => {
     tb.setAttribute('data-rm', '1');
     try { fitColumns(tb); } catch (e) { /* keep default widths */ }
-    try { const v = buildViz(tb); if (v) tb.insertAdjacentElement('afterend', v); } catch (e) { /* leave the table as is */ }
   });
 }
 
