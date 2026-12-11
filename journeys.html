@@ -1,0 +1,885 @@
+<!doctype html>
+<!-- Demo page. Not the official site of any bank. Sample data only. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Long-running journeys · Self-service assistant demo</title>
+<style>
+:root {
+  --charcoal: #02081e; --black: #011546; --oat: #f1f5ff; --white: #ffffff; --green: #2952b2;
+  --g1: #4e5262; --g2: #4e5262; --g3: #4e5262; --g4: #80838e; --g5: #ccced2; --g6: #ccced2; --g7: #e6e6e8;
+  --tint: rgba(41, 82, 178, .12);
+  --sans: Arial, Helvetica, sans-serif; --mono: Arial, Helvetica, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--oat); color: var(--black); font-family: var(--sans); font-size: 15px; line-height: 1.4; display: flex; flex-direction: column; -webkit-font-smoothing: antialiased; }
+button { font: inherit; cursor: pointer; }
+
+/* Header */
+header.top { padding: 28px 40px 18px; display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: start; flex: none; }
+.eyebrow { font-family: var(--mono); font-weight: 600; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--black); display: flex; align-items: center; gap: 8px; }
+.eyebrow i { width: 9px; height: 9px; background: var(--green); display: inline-block; }
+.eyebrow { flex-wrap: wrap; }
+.nav { display: inline-flex; gap: 6px; margin-left: 18px; }
+.nav a { font-family: var(--mono); font-weight: 600; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; color: var(--black); text-decoration: none; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--g5); background: var(--white); }
+.nav a.on { background: var(--black); color: var(--white); border-color: var(--black); }
+h1 { margin: 10px 0 6px; font-weight: 600; font-size: 40px; letter-spacing: -.025em; line-height: 1.05; }
+.lead { margin: 0; font-size: 17px; color: var(--g1); max-width: 78ch; }
+.logo { height: 34px; width: auto; display: block; background: transparent; }
+
+/* Layout */
+.layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 300px minmax(480px, 1fr) 380px; gap: 16px; padding: 0 40px 12px; }
+.surface { background: var(--white); border: 1px solid var(--g7); border-radius: 12px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.col { display: flex; flex-direction: column; min-height: 0; }
+.label { font-family: var(--mono); font-weight: 500; font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--g3); }
+.col-head { padding: 4px 2px 10px; flex: none; }
+.col-body { flex: 1; min-height: 0; overflow-y: auto; }
+
+/* Left: workflow list, hairline rows */
+.wf { border-top: 1px solid var(--g6); padding: 14px 2px; cursor: pointer; }
+.wf:last-child { border-bottom: 1px solid var(--g6); }
+.wf-top { display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: baseline; }
+.wf-n { font-family: var(--mono); font-weight: 600; font-size: 13px; color: var(--g3); }
+.wf.sel .wf-n { color: var(--black); }
+.wf h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.wf .who { font-size: 12.5px; color: var(--g3); margin-top: 1px; }
+.wf .more { display: none; padding: 10px 0 0 40px; }
+.wf.sel .more { display: block; }
+.wf.sel h3 { box-shadow: inset 0 -2px 0 var(--green); display: inline; }
+.wf p { margin: 0 0 8px; font-size: 13.5px; color: var(--g1); }
+.wf ul { margin: 0 0 12px; padding-left: 16px; font-size: 12.5px; color: var(--g2); }
+.wf li { margin-bottom: 3px; }
+.wf .input { font-family: var(--mono); font-size: 11.5px; color: var(--g2); background: var(--oat); border-radius: 8px; padding: 8px 10px; margin: 0 0 12px; line-height: 1.5; }
+.wf .runline { font-family: var(--mono); font-size: 11.5px; color: var(--g3); margin-top: 8px; min-height: 16px; }
+.btn { font-family: var(--mono); font-weight: 600; font-size: 12.5px; letter-spacing: .04em; text-transform: uppercase; border: 1px solid var(--black); border-radius: 999px; padding: 9px 16px; background: var(--black); color: var(--white); }
+.btn:hover { background: var(--charcoal); }
+.btn.ghost { background: var(--white); color: var(--black); border-color: var(--g5); }
+.btn.ghost:hover { border-color: var(--black); }
+.btn:disabled { background: var(--g6); border-color: var(--g6); color: var(--g3); cursor: default; }
+.btn.small { padding: 6px 12px; font-size: 11.5px; }
+
+/* Middle: graph */
+.graph-head { padding: 16px 20px 10px; border-bottom: 1px solid var(--g7); flex: none; }
+.gh-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.graph-head h2 { margin: 0; font-size: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.01em; }
+.state { flex: none; font-family: var(--mono); font-weight: 600; font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; padding: 3px 10px; border-radius: 999px; background: var(--g7); color: var(--g1); }
+.state.running { background: var(--tint); color: var(--black); }
+.state.waiting { background: var(--charcoal); color: var(--white); }
+.state.completed { background: var(--green); color: var(--black); }
+.gh-row .btn { margin-left: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-family: var(--mono); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--g3); }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; border: 1.5px solid var(--g5); background: var(--white); }
+.legend .l-done::before { background: var(--green); border-color: var(--green); }
+.legend .l-run::before { border-color: var(--green); box-shadow: 0 0 0 2px rgba(41,82,178,.3); }
+.legend .l-wait::before { background: var(--charcoal); border-color: var(--charcoal); }
+.legend .tg { padding: 1px 7px; border-radius: 999px; font-weight: 600; letter-spacing: .03em; }
+.legend .tg::before { display: none; }
+.tg.rm { background: var(--black); color: var(--white); }
+.tg.comp { background: var(--white); color: var(--black); border: 1px solid var(--black); }
+.tg.sys { background: var(--g7); color: var(--g1); }
+.tg.ch { background: var(--white); color: var(--g2); border: 1px solid var(--g6); }
+.outcome { margin: 10px 20px 0; padding: 8px 12px; border-left: 3px solid var(--green); background: var(--oat); font-size: 14px; display: none; flex: none; }
+.graph-area { position: relative; flex: 1; min-height: 0; display: flex; }
+.graph-wrap { flex: 1; min-height: 0; overflow: auto; padding: 10px 14px 20px; }
+svg.graph { display: block; margin: 0 auto; max-width: 100%; height: auto; font-family: var(--sans); }
+.edge { fill: none; stroke: var(--g6); stroke-width: 1.5; stroke-dasharray: 4 4; stroke-linejoin: round; transition: stroke .3s; }
+.edge.taken { stroke: var(--green); stroke-dasharray: none; stroke-width: 2.4; }
+.edge.child { stroke: var(--g5); }
+.elabel { font-size: 10.5px; fill: var(--g3); }
+.elabel.taken { fill: var(--black); font-weight: 600; }
+.elabel-bg { fill: var(--white); }
+.node rect.box { fill: var(--white); stroke: var(--g6); stroke-width: 1.5; transition: fill .3s, stroke .3s; }
+.node .nl { font-size: 13.5px; font-weight: 600; fill: var(--g4); }
+.node .ns { font-size: 11px; fill: var(--g5); font-family: var(--mono); }
+.node.completed rect.box { fill: #eaf0ff; stroke: var(--green); }
+.node.completed .nl { fill: var(--black); } .node.completed .ns { fill: var(--g2); }
+.node.running rect.box { stroke: var(--green); stroke-width: 2.5; animation: glow 1s infinite alternate; }
+.node.running .nl { fill: var(--black); } .node.running .ns { fill: var(--g2); }
+.node.waiting rect.box { fill: var(--g7); stroke: var(--charcoal); stroke-width: 2.5; animation: glowd 1.2s infinite alternate; }
+.node.waiting .nl { fill: var(--black); } .node.waiting .ns { fill: var(--g1); }
+.node.skipped rect.box { stroke: #EFEFEF; } .node.skipped .nl, .node.skipped .ns { fill: #CFCFCF; }
+.node.child rect.box { stroke-dasharray: 5 4; }
+@keyframes glow { from { filter: drop-shadow(0 0 0 rgba(41,82,178,0)); } to { filter: drop-shadow(0 0 6px rgba(41,82,178,.8)); } }
+@keyframes glowd { from { filter: none; } to { filter: drop-shadow(0 0 5px rgba(25,25,25,.45)); } }
+.pill rect { stroke-width: 1; } .pill text { font-size: 9.5px; font-weight: 600; font-family: var(--mono); letter-spacing: .03em; text-transform: uppercase; }
+.pill.rm rect { fill: var(--black); stroke: var(--black); } .pill.rm text { fill: var(--white); }
+.pill.comp rect { fill: var(--white); stroke: var(--black); } .pill.comp text { fill: var(--black); }
+.pill.sys rect { fill: var(--g7); stroke: var(--g6); } .pill.sys text { fill: var(--g1); }
+.pill.ch rect { fill: var(--white); stroke: var(--g6); } .pill.ch text { fill: var(--g2); }
+.node.skipped .pill { opacity: .4; }
+.graph-foot { font-family: var(--mono); font-size: 11px; letter-spacing: .03em; color: var(--g3); padding: 9px 20px; border-top: 1px solid var(--g7); flex: none; }
+
+/* Right: inbox */
+.task { border: 1px solid var(--black); border-radius: 12px; background: var(--white); padding: 14px; margin-bottom: 12px; }
+.task.timer { border-color: var(--g5); }
+.task.done { border-color: var(--g6); background: var(--oat); }
+.who { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.who .tg { font-family: var(--mono); font-weight: 600; font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; }
+.who .stamp { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--g3); }
+.task h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+.task p { margin: 0 0 10px; font-size: 13px; color: var(--g1); }
+table.checks { width: 100%; border-collapse: collapse; margin: 0 0 12px; font-size: 12px; }
+table.checks th { text-align: left; font-family: var(--mono); font-weight: 500; font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--g3); padding: 0 6px 5px 0; border-bottom: 2px solid var(--green); }
+table.checks td { padding: 5px 6px 5px 0; border-bottom: 1px solid var(--g7); vertical-align: top; color: var(--g1); }
+table.checks td.r { font-family: var(--mono); font-weight: 600; text-transform: uppercase; font-size: 11px; color: var(--black); white-space: nowrap; }
+.field { margin-bottom: 10px; }
+.field label { display: block; font-family: var(--mono); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--g3); margin-bottom: 4px; }
+.field select, .field textarea { width: 100%; font: inherit; font-size: 13px; padding: 8px 10px; border: 1px solid var(--g6); border-radius: 8px; background: var(--white); color: var(--black); }
+.field textarea { min-height: 54px; resize: vertical; }
+.field select:focus, .field textarea:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgba(41,82,178,.18); }
+.choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.err { font-size: 12px; color: var(--black); font-weight: 600; margin-top: 8px; }
+dl.answer { margin: 4px 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 3px 10px; font-size: 12.5px; }
+dl.answer dt { color: var(--g3); } dl.answer dd { margin: 0; }
+.summary { border: 2px solid var(--green); border-radius: 12px; padding: 14px; margin-bottom: 12px; background: var(--white); }
+.summary h3 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
+.empty { color: var(--g3); font-size: 13px; padding: 6px 2px 14px; }
+.section { font-family: var(--mono); font-weight: 500; font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--g3); margin: 16px 2px 8px; }
+.check-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.check-list li { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 6px 2px; border-top: 1px solid var(--g7); font-size: 12.5px; }
+.check-list li:last-child { border-bottom: 1px solid var(--g7); }
+.check-list .s { font-family: var(--mono); font-size: 11px; text-transform: uppercase; color: var(--g3); }
+.check-list .s.received { color: var(--black); font-weight: 600; }
+.check-list .s.complete { color: var(--black); font-weight: 600; box-shadow: inset 0 -2px 0 var(--green); }
+.log { font-size: 12px; margin: 0 0 12px; padding: 0; list-style: none; }
+.log li { padding: 5px 2px; border-top: 1px solid var(--g7); display: grid; grid-template-columns: 84px 1fr; gap: 8px; color: var(--g1); }
+.log time { font-family: var(--mono); font-size: 11px; color: var(--g3); }
+.log b { font-family: var(--mono); font-weight: 600; font-size: 11.5px; color: var(--black); }
+
+.ai-line { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 8px 10px; border-left: 3px solid var(--green); background: var(--oat); font-size: 13px; }
+.ai-tag { font-family: var(--mono); font-weight: 600; font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; background: var(--green); color: var(--black); padding: 2px 8px; border-radius: 999px; }
+.ai-conf { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--g3); text-transform: uppercase; letter-spacing: .04em; }
+.backdrop { position: fixed; inset: 0; background: rgba(25,25,25,.35); z-index: 20; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(780px, 94vw); background: var(--white); border-left: 1px solid var(--g6); z-index: 21; display: flex; flex-direction: column; }
+.drawer[hidden], .backdrop[hidden] { display: none; }
+.d-head { display: grid; grid-template-columns: 1fr auto; gap: 16px; padding: 22px 28px 14px; border-bottom: 1px solid var(--g7); flex: none; align-items: start; }
+.d-head h2 { margin: 2px 0 6px; font-size: 24px; font-weight: 600; letter-spacing: -.015em; }
+.d-msg { margin: 0; font-size: 14px; color: var(--g1); max-width: 62ch; }
+.d-body { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 28px 8px; }
+.d-decide { border-top: 2px solid var(--black); margin-top: 20px; padding: 4px 0 28px; }
+.d-decide .lbl { display: block; font-family: var(--mono); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--g3); margin-bottom: 6px; }
+.ai-box { border: 1px solid var(--g6); border-top: 3px solid var(--green); border-radius: 10px; padding: 16px 18px; margin: 14px 0 6px; background: var(--white); }
+.ai-box.none { border-top-color: var(--g6); color: var(--g2); font-size: 13.5px; }
+.ai-top { display: flex; align-items: center; margin-bottom: 8px; }
+.ai-dec { font-size: 22px; font-weight: 600; letter-spacing: -.01em; margin-bottom: 2px; }
+.ai-head { margin: 0 0 12px; font-size: 14.5px; color: var(--g1); }
+.ai-box .label { margin: 10px 0 4px; }
+.ai-box ul { margin: 0 0 4px; padding-left: 18px; font-size: 13.5px; color: var(--g1); }
+.ai-box li { margin-bottom: 4px; }
+.ai-note { margin: 10px 0 0; font-family: var(--mono); font-size: 10.5px; letter-spacing: .03em; text-transform: uppercase; color: var(--g4); }
+dl.facts { margin: 0; display: grid; grid-template-columns: 170px 1fr; font-size: 13.5px; }
+dl.facts dt, dl.facts dd { margin: 0; padding: 7px 0; border-top: 1px solid var(--g7); }
+dl.facts dt { color: var(--g3); font-family: var(--mono); font-size: 11.5px; letter-spacing: .03em; text-transform: uppercase; padding-top: 9px; }
+.d-body table.checks td { font-size: 13px; }
+.log.wide li { grid-template-columns: 84px 1fr; font-size: 13px; }
+.seg { margin-right: 6px; }
+.seg.on { background: var(--black); color: var(--white); border-color: var(--black); }
+.override { margin: 0 0 10px; padding: 8px 10px; border-left: 3px solid var(--black); background: var(--g7); font-size: 13px; font-weight: 600; }
+.hint { font-size: 12px; color: var(--g3); margin-top: 4px; }
+.d-decide .choices { margin-bottom: 12px; }
+.d-decide .field .btn { margin-top: 8px; }
+.d-decide > .btn { margin-top: 4px; }
+
+footer.foot { flex: none; padding: 6px 40px 14px; display: flex; justify-content: space-between; gap: 20px; font-family: var(--mono); font-weight: 500; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--g4); }
+@media (max-width: 1250px) { body { height: auto; } .layout { grid-template-columns: 1fr; } .graph-area { max-height: 720px; } header.top { padding: 20px; } .layout, footer.foot { padding-left: 20px; padding-right: 20px; } }
+
+/* Palette roles */
+:root { --red: #f9383d; }
+body { background: #f1f5ff; }
+header.top { background: #011546; padding: 16px 40px 16px; margin-bottom: 16px; }
+header.top h1 { font-size: 30px; margin: 6px 0 4px; }
+header.top .lead { font-size: 15px; }
+header.top h1, header.top .lead, header.top .eyebrow { color: #fff; }
+header.top .lead { color: #ccced2; }
+.eyebrow i { background: var(--red); }
+.nav a { background: transparent; color: #fff; border-color: #80838e; }
+.nav a.on { background: #fff; color: #011546; border-color: #fff; }
+.ai-tag, .state.completed { color: #fff; }
+.state.running { color: #011546; }
+.btn { background: #011546; border-color: #011546; }
+.btn:hover { background: #2952b2; border-color: #2952b2; }
+.btn.ghost { background: #fff; color: #011546; border-color: #ccced2; }
+.btn.ghost:hover { border-color: #011546; background: #fff; }
+.btn:disabled { background: #e6e6e8; border-color: #e6e6e8; color: #4e5262; }
+.node.waiting rect.box { fill: #e6e6e8; stroke: #011546; }
+.wf.sel h3 { box-shadow: inset 0 -2px 0 #f9383d; }
+.field input { width: 100%; font: inherit; font-size: 13px; padding: 8px 10px; border: 1px solid #ccced2; border-radius: 8px; background: #fff; color: #011546; }
+.field input:focus { outline: none; border-color: #2952b2; box-shadow: 0 0 0 3px rgba(41,82,178,.18); }
+.field select { margin-bottom: 0; }
+.sample { margin: 0 0 12px; }
+.sample label { display: block; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: #4e5262; margin-bottom: 4px; }
+.sample select { width: 100%; font: inherit; font-size: 13px; padding: 7px 10px; border: 1px solid #ccced2; border-radius: 8px; background: #fff; color: #011546; }
+.demo-note { font-size: 12px; color: #ccced2; margin-top: 4px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <div class="eyebrow">[ Demo · Long-running journeys ] <i></i>
+      <span class="nav"><a href="./">Assistant chat</a><a class="on" href="journeys.html">Long-running journeys</a></span></div>
+    <h1>Three journeys that wait for a person or a timer</h1>
+    <p class="lead">Fraud investigation, upsell analytics, and conversation insights. Start one, answer as the team, and watch the diagram advance.</p>
+    <div class="demo-note">Demo page. Not the official site. Sample data only.</div>
+  </div>
+</header>
+
+<div class="layout">
+  <section class="col" aria-label="Workflows">
+    <div class="col-head label">Workflows</div>
+    <div class="col-body" id="cards"></div>
+  </section>
+
+  <section class="surface" aria-label="Workflow progress">
+    <div class="graph-head">
+      <div class="gh-row"><h2 id="g-title"></h2><span class="state" id="g-state">Not started</span><button class="btn ghost small" id="reset" type="button">Reset</button></div>
+      <div class="legend"><span class="l-done">Done</span><span class="l-run">Running</span><span class="l-wait">Waiting for a person or a timer</span><span>Not needed on this path</span></div>
+      <div class="legend"><span class="tg rm">Customer</span><span class="tg comp">Bank team</span><span class="tg sys">System</span><span class="tg ch">Second tag: where they answer</span></div>
+    </div>
+    <div class="outcome" id="g-outcome"></div>
+    <div class="graph-area"><div class="graph-wrap"><svg class="graph" id="graph" role="img" aria-label="Workflow diagram"></svg></div></div>
+    <div class="graph-foot" id="g-foot"></div>
+  </section>
+
+  <section class="col" aria-label="Inbox">
+    <div class="col-head label">Inbox and run log</div>
+    <div class="col-body" id="side"></div>
+  </section>
+</div>
+
+<footer class="foot">
+  <span>Simulated run on sample data. The same steps run as durable workflows in the Artemis project. Demo page · not the official site.</span>
+  <span>Sample data only</span>
+</footer>
+
+<div id="backdrop" class="backdrop" hidden></div>
+<aside id="drawer" class="drawer" hidden aria-label="Review and decide"></aside>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+const SVGNS = 'http://www.w3.org/2000/svg';
+const sv = (tag, attrs = {}, text) => { const n = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); if (text != null) n.textContent = text; return n; };
+const clock = (d = new Date()) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const money = (n) => Number(n).toLocaleString('en-US');
+
+/* ---------- Sample data for the runs. Invented for the demo. Not read from any live system. */
+const gbp = (n) => `£${Number(n).toLocaleString('en-GB')}`;
+const CUSTOMERS = [
+  { id: 'NW001', name: 'Amelia H', age: 38, cur: 2315, sav: 8450, card: 1840, apr: 24.9, mfix: 5, optout: false, vuln: false },
+  { id: 'NW002', name: 'Daniel O', age: 33, cur: 642, sav: 0, card: 0, apr: 0, mfix: 99, optout: false, vuln: false },
+  { id: 'NW003', name: 'Priya N', age: 47, cur: 5121, sav: 20000, card: 0, apr: 0, mfix: 30, optout: false, vuln: false },
+  { id: 'NW004', name: 'Tom B', age: 41, cur: 980, sav: 300, card: 1250, apr: 19.9, mfix: 99, optout: false, vuln: false },
+  { id: 'NW005', name: 'Customer 5', age: 27, cur: 1900, sav: 0, card: 0, apr: 0, mfix: 99, optout: false, vuln: false },
+  { id: 'NW006', name: 'Customer 6', age: 58, cur: 9400, sav: 2100, card: 0, apr: 0, mfix: 3, optout: false, vuln: false },
+  { id: 'NW007', name: 'Customer 7', age: 72, cur: 3100, sav: 1000, card: 2600, apr: 24.9, mfix: 99, optout: false, vuln: true },
+  { id: 'NW008', name: 'Customer 8', age: 35, cur: 4400, sav: 900, card: 900, apr: 24.9, mfix: 99, optout: true, vuln: false },
+];
+const SAMPLES = {
+  churn: { label: 'At risk of leaving', text: 'I am unhappy and frustrated. I have been waiting a week for an answer to my complaint. I want to close my account and switch to another bank. My mortgage fixed rate ends soon and I want a better rate.' },
+  savings: { label: 'Savings interest', text: 'I have 8,000 sitting in my current account. What savings and ISA interest rates do you have? I would like a fixed rate saver. Thanks, that is helpful.' },
+  card: { label: 'Credit card balance transfer', text: 'Can you show my credit card balance? My spend is high this month. Could I do a balance transfer to a 0% card to save interest? Great, thanks.' },
+  routine: { label: 'Routine question', text: 'What time does the branch open on Saturday? Thank you.' },
+};
+const CAPTURE = {
+  fraud: { case_id: 'NWC-50021', customer: 'Amelia Hughes', customer_id: 'NW001', product: 'FlexAccount ending 4821', fraud_type: 'payment_scam', amount: 1200, payee: 'J Smith', details: 'A caller posed as the bank. I sent 1,200 by bank transfer on 9 December. I shared no codes.' },
+  insightKey: 'churn',
+};
+
+/* ---------- Workflow definitions: same nodes and edges as the Artemis workflows (v1.0.0). */
+const A = (kind, role, ch) => [kind, role, ch];
+const P = (role, ch = 'Inbox') => A('rm', role, ch);
+const T = (role) => A('comp', role, 'Inbox');
+const SY = () => A('sys', 'System', '');
+const WF = {
+  fraud: {
+    n: 1, artemis: 'NW_Fraud_Investigation', title: 'Fraud investigation', who: 'Starts when the assistant registers a fraud case',
+    summary: 'Scores the case, contains the loss, confirms the facts with the customer, then recalls the money from the payee bank or raises a chargeback. A decision, a payment, a letter and a 7 day account watch follow.',
+    branches: ['Payment scams go to a payee bank recall. Card fraud goes to a chargeback.', 'An unreachable customer closes the case after 2 days.', 'A decline needs a written reason.', 'Payments of 10,000 or more need a second approver.', 'A reject at sign off sends a decline letter.'],
+    input: ['case_id      NWC-50021', 'customer     Amelia Hughes', 'product      FlexAccount ending 4821', 'type         payment scam', 'amount       £1,200', 'payee        J Smith'],
+    nodes: [
+      { id: 'start', label: 'Case registered', sub: 'Fraud agent hands over', type: 'start', row: 0, lane: 0, actor: P('Customer', 'Chat') },
+      { id: 'triage', label: 'Score the case', sub: 'Function: Triage_Case', type: 'tool', row: 1, lane: 0, actor: SY() },
+      { id: 'contain', label: 'Contain the loss', sub: 'Block card, flag account', type: 'person', row: 2, lane: 0, actor: T('Fraud operations') },
+      { id: 'confirm', label: 'Confirm with customer', sub: 'Facts and evidence', type: 'person', row: 3, lane: 0, actor: T('Fraud analyst') },
+      { id: 'end_unr', label: 'Customer unreachable', sub: 'End', type: 'end', row: 3, lane: 1 },
+      { id: 'gate', label: 'Scam or card?', sub: 'Decision', type: 'decision', row: 4, lane: 0 },
+      { id: 'recall', label: 'Recall from payee bank', sub: 'Send the request', type: 'person', row: 5, lane: 0, actor: T('Fraud analyst') },
+      { id: 'chb', label: 'Raise a chargeback', sub: 'Card scheme dispute', type: 'person', row: 5, lane: 1, actor: T('Card disputes') },
+      { id: 'wait', label: 'Wait for the bank', sub: 'Timer, 5 days', type: 'delay', row: 6, lane: 0, actor: SY() },
+      { id: 'recres', label: 'Record the recall result', sub: 'Recovered or not', type: 'person', row: 7, lane: 0, actor: T('Fraud analyst') },
+      { id: 'decide', label: 'Reimbursement decision', sub: 'Full, part or decline', type: 'person', row: 8, lane: 0, actor: T('Fraud decision maker') },
+      { id: 'big', label: 'Large case?', sub: 'Decision', type: 'decision', row: 9, lane: 0 },
+      { id: 'senior', label: 'Senior sign off', sub: 'Approve or reject', type: 'person', row: 10, lane: 1, actor: T('Senior approver') },
+      { id: 'pay', label: 'Calculate the payment', sub: 'Function: Calculate_Payment', type: 'tool', row: 11, lane: 0, actor: SY() },
+      { id: 'decl', label: 'Send decline letter', sub: 'Function: Send_Decline_Letter', type: 'tool', row: 11, lane: 2, actor: SY() },
+      { id: 'letter', label: 'Send the outcome letter', sub: 'Function: Send_Outcome_Letter', type: 'tool', row: 12, lane: 0, actor: SY() },
+      { id: 'end_decl', label: 'Declined', sub: 'End', type: 'end', row: 12, lane: 2 },
+      { id: 'watch', label: 'Watch the account', sub: 'Timer, 7 days', type: 'delay', row: 13, lane: 0, actor: SY() },
+      { id: 'close', label: 'Close the case', sub: 'Function: Close_Case', type: 'tool', row: 14, lane: 0, actor: SY() },
+      { id: 'end_ok', label: 'Reimbursed', sub: 'End', type: 'end', row: 15, lane: 0 },
+    ],
+    edges: [
+      ['start', 'triage'], ['triage', 'contain'], ['contain', 'confirm', 'Contained', ''],
+      ['confirm', 'gate', 'Confirmed', 'Confirmed'], ['confirm', 'end_unr', 'Unreachable', ''],
+      ['gate', 'recall', 'scam', 'Payment scam'], ['gate', 'chb', 'else', 'Card'],
+      ['recall', 'wait', 'Sent', ''], ['wait', 'recres'],
+      ['recres', 'decide', 'Recovered', 'Recovered'], ['recres', 'decide', 'Partly', 'Partly'], ['recres', 'decide', 'None', 'None'], ['chb', 'decide', 'Raised', 'Raised'],
+      ['decide', 'big', 'Reimburse', 'Full'], ['decide', 'big', 'Partial', 'Part'], ['decide', 'decl', 'Decline', 'Decline'],
+      ['big', 'senior', 'large', '10,000 or more'], ['big', 'pay', 'else', ''],
+      ['senior', 'pay', 'Approve', 'Approved'], ['senior', 'decl', 'Reject', 'Rejected'],
+      ['pay', 'letter'], ['letter', 'watch'], ['watch', 'close'], ['close', 'end_ok'], ['decl', 'end_decl'],
+    ],
+  },
+  upsell: {
+    n: 2, artemis: 'NW_Customer_Upsell_Analytics', title: 'Customer analytics for upsell', who: 'Starts on a weekly schedule',
+    summary: 'Profiles customers into segments, scores each one for the product they are most likely to buy, and drops anyone who opted out or is flagged vulnerable. Marketing and compliance approve, then a call or a digital offer goes out and a 7 day window measures the result.',
+    branches: ['No eligible customers ends the run.', 'Marketing can cancel or ask for changes.', 'Compliance can reject the offers.', 'Scores of 70 or more get a call. The rest get a digital offer.', 'Results below target send the rules back for retuning.'],
+    input: ['campaign     December cross-sell', 'customers    8 in the sample file', 'min score    50', 'segments     renewal, card balance, idle cash, young saver'],
+    nodes: [
+      { id: 'start', label: 'Weekly run starts', sub: 'Schedule', type: 'start', row: 0, lane: 0, actor: SY() },
+      { id: 'profile', label: 'Profile the customers', sub: 'Function: Profile_Customers', type: 'tool', row: 1, lane: 0, actor: SY() },
+      { id: 'score', label: 'Score the propensity', sub: 'Function: Score_Propensity', type: 'tool', row: 2, lane: 0, actor: SY() },
+      { id: 'any', label: 'Anyone eligible?', sub: 'Decision', type: 'decision', row: 3, lane: 0 },
+      { id: 'end_none', label: 'No opportunities', sub: 'End', type: 'end', row: 3, lane: 1 },
+      { id: 'mkt', label: 'Marketing reviews', sub: 'Approve, change or cancel', type: 'person', row: 4, lane: 0, actor: T('Marketing') },
+      { id: 'end_cancel', label: 'Cancelled', sub: 'End', type: 'end', row: 4, lane: 1 },
+      { id: 'comp', label: 'Compliance check', sub: 'Consent and suitability', type: 'person', row: 5, lane: 0, actor: T('Compliance') },
+      { id: 'end_adj', label: 'Changes requested', sub: 'End', type: 'end', row: 5, lane: 1 },
+      { id: 'route', label: 'High propensity?', sub: 'Decision', type: 'decision', row: 6, lane: 0 },
+      { id: 'end_comp', label: 'Compliance rejected', sub: 'End', type: 'end', row: 6, lane: 1 },
+      { id: 'rm', label: 'RMs call top customers', sub: 'Scores of 70 or more', type: 'person', row: 7, lane: 0, actor: T('Relationship manager') },
+      { id: 'digital', label: 'Send digital offers', sub: 'Function: Send_Digital_Offers', type: 'tool', row: 7, lane: 1, actor: SY() },
+      { id: 'wait', label: 'Wait for responses', sub: 'Timer, 7 days', type: 'delay', row: 8, lane: 0, actor: SY() },
+      { id: 'rec', label: 'Record the results', sub: 'On target or below', type: 'person', row: 9, lane: 0, actor: T('Marketing') },
+      { id: 'measure', label: 'Measure the uplift', sub: 'Function: Measure_Uplift', type: 'tool', row: 10, lane: 0, actor: SY() },
+      { id: 'retune', label: 'Retune the rules', sub: 'Update segments and weights', type: 'person', row: 10, lane: 1, actor: T('Analytics') },
+      { id: 'end_ok', label: 'Campaign measured', sub: 'End', type: 'end', row: 11, lane: 0 },
+      { id: 'end_retune', label: 'Model retuned', sub: 'End', type: 'end', row: 11, lane: 1 },
+    ],
+    edges: [
+      ['start', 'profile'], ['profile', 'score'], ['score', 'any'], ['any', 'mkt', 'yes', 'Eligible'], ['any', 'end_none', 'else', 'None'],
+      ['mkt', 'comp', 'Approve', 'Approved'], ['mkt', 'end_adj', 'Adjust', 'Changes'], ['mkt', 'end_cancel', 'Cancel', 'Cancelled'],
+      ['comp', 'route', 'Approved', 'Approved'], ['comp', 'end_comp', 'Rejected', 'Rejected'],
+      ['route', 'rm', 'high', '70 or more'], ['route', 'digital', 'else', 'Under 70'],
+      ['rm', 'wait', 'Done', ''], ['digital', 'wait'], ['wait', 'rec'],
+      ['rec', 'measure', 'Good', 'On target'], ['rec', 'retune', 'Poor', 'Below'],
+      ['measure', 'end_ok'], ['retune', 'end_retune', 'Done', ''],
+    ],
+  },
+  insights: {
+    n: 3, artemis: 'NW_Conversation_Insights', title: 'Conversation insights', who: 'Starts when a chat ends',
+    summary: 'Reads the finished chat for sentiment, churn risk and interests, then scores the propensity to buy a product. High churn risk goes to a retention call. A strong interest gets an offer after review, with a 3 day wait for the reply.',
+    branches: ['High churn risk goes to a colleague for a retention call.', 'No answer to the retention call in 2 days counts as leaving.', 'A propensity under 60 only logs the insight.', 'The reviewer can hold the offer.', 'The reply is recorded as accepted, declined or no reply.'],
+    input: ['customer      NW001', 'conversation  T-0412', 'sample        pick below'],
+    nodes: [
+      { id: 'start', label: 'Chat ended', sub: 'Chat transcript', type: 'start', row: 0, lane: 0, actor: P('Customer', 'Chat') },
+      { id: 'analyse', label: 'Analyse the chat', sub: 'Function: Analyse_Conversation', type: 'tool', row: 1, lane: 0, actor: SY() },
+      { id: 'churn', label: 'High churn risk?', sub: 'Decision', type: 'decision', row: 2, lane: 0 },
+      { id: 'ret', label: 'Retention call', sub: 'Retained or leaving', type: 'person', row: 3, lane: 1, actor: T('Retention team') },
+      { id: 'end_lost', label: 'Customer leaving', sub: 'End', type: 'end', row: 3, lane: 2 },
+      { id: 'int', label: 'Strong interest?', sub: 'Decision', type: 'decision', row: 4, lane: 0 },
+      { id: 'log', label: 'Log the insight', sub: 'Function: Log_Insight', type: 'tool', row: 4, lane: 1, actor: SY() },
+      { id: 'offer', label: 'Build the offer', sub: 'Function: Build_Next_Best_Offer', type: 'tool', row: 5, lane: 0, actor: SY() },
+      { id: 'end_logged', label: 'Insight logged', sub: 'End', type: 'end', row: 5, lane: 1 },
+      { id: 'rev', label: 'Review the offer', sub: 'Send or hold', type: 'person', row: 6, lane: 0, actor: T('Marketing') },
+      { id: 'end_hold', label: 'Offer on hold', sub: 'End', type: 'end', row: 6, lane: 1 },
+      { id: 'wait', label: 'Wait for the reply', sub: 'Timer, 3 days', type: 'delay', row: 7, lane: 0, actor: SY() },
+      { id: 'res', label: 'Record the reply', sub: 'Accepted, declined, none', type: 'person', row: 8, lane: 0, actor: T('Relationship manager') },
+      { id: 'end_won', label: 'Offer accepted', sub: 'End', type: 'end', row: 9, lane: 0 },
+      { id: 'end_decl', label: 'Offer declined', sub: 'End', type: 'end', row: 9, lane: 1 },
+      { id: 'end_nr', label: 'No reply', sub: 'End', type: 'end', row: 9, lane: 2 },
+    ],
+    edges: [
+      ['start', 'analyse'], ['analyse', 'churn'], ['churn', 'ret', 'high', 'High'], ['churn', 'int', 'else', 'Not high'],
+      ['ret', 'int', 'Retained', 'Retained'], ['ret', 'end_lost', 'Lost', 'Leaving'],
+      ['int', 'offer', 'yes', '60 or more'], ['int', 'log', 'else', 'Under 60'], ['log', 'end_logged'],
+      ['offer', 'rev'], ['rev', 'wait', 'Send', 'Send'], ['rev', 'end_hold', 'Hold', 'Hold'], ['wait', 'res'],
+      ['res', 'end_won', 'Accepted', 'Accepted'], ['res', 'end_decl', 'Declined', 'Declined'], ['res', 'end_nr', 'NoReply', 'No reply'],
+    ],
+  },
+};
+
+/* ---------- Node behaviour. Each function returns { branch, log, task, timer, out } */
+const TASK = (role, roleLabel, subject, message, outcomes, fields = [], timeout = null) => ({ role, roleLabel, subject, message, outcomes, fields, timeout });
+
+/* The same rules as the Artemis function nodes. */
+function analyseChat(text) {
+  const t = String(text || '').toLowerCase();
+  const n = (words) => words.filter((w) => t.includes(w)).length;
+  const negW = ['unhappy', 'angry', 'frustrated', 'complain', 'terrible', 'disappointed', 'not happy', 'waste', 'still waiting'];
+  const leaveW = ['close my account', 'switch to', 'another bank', 'leave', 'cancel', 'transfer my', 'competitor', 'better rate elsewhere'];
+  const neg = n(negW), pos = n(['thanks', 'thank you', 'great', 'helpful', 'happy', 'perfect']), leave = n(leaveW);
+  const sentiment = Math.max(-1, Math.min(1, (pos - neg) / 4));
+  const churn = Math.min(100, leave * 30 + neg * 12 + (sentiment < 0 ? 10 : 0));
+  const ints = { mortgage: ['mortgage', 'remortgage', 'fixed rate', 'overpay'], savings: ['savings', 'isa', 'interest rate', 'saver'], card: ['credit card', 'balance transfer', '0%', 'spend'], loan: ['loan', 'borrow'], insurance: ['insurance', 'protect', 'cover'] };
+  const names = { mortgage: 'Mortgage switch', savings: 'Fixed rate saver', card: 'Balance transfer credit card', loan: 'Personal loan', insurance: 'Home insurance' };
+  let best = '', bs = 0; const list = [];
+  for (const k of Object.keys(ints)) { const c = n(ints[k]); if (c > 0) list.push(k); if (c > bs) { bs = c; best = k; } }
+  const propensity = best ? Math.max(5, Math.min(95, 35 + bs * 18 + (sentiment > 0 ? 10 : 0) - (churn >= 60 ? 15 : 0))) : 10;
+  return { sentiment: Math.round(sentiment * 100) / 100, churn_score: churn, churn_risk: churn >= 60 ? 'high' : churn >= 30 ? 'medium' : 'low', interests: list.join(', '), top_interest: best || 'none', next_product: names[best] || 'none', propensity,
+    signals: [...negW.filter((w) => t.includes(w)).map((w) => ['Negative wording', w]), ...leaveW.filter((w) => t.includes(w)).map((w) => ['Leaving signal', w]), ...(best ? ints[best].filter((w) => t.includes(w)).map((w) => ['Interest', w]) : [])] };
+}
+function profileCustomers() {
+  return CUSTOMERS.map((c) => {
+    let seg = 'Everyday banking';
+    if (c.mfix <= 6) seg = 'Mortgage renewal'; else if (c.card > 1000 && c.apr >= 19) seg = 'Card balance carrier'; else if (c.cur > 4000 && c.sav < 5000) seg = 'Idle cash'; else if (c.age < 30 && c.sav === 0) seg = 'Young, no savings';
+    return { ...c, segment: seg };
+  });
+}
+function scoreCustomers(list, min = 50) {
+  const out = [];
+  for (const c of list) {
+    if (c.optout || c.vuln) continue;
+    let prod = 'Regular saver', s = 40;
+    if (c.segment === 'Mortgage renewal') { prod = 'Mortgage switch'; s = 60 + (6 - c.mfix) * 5; }
+    else if (c.segment === 'Card balance carrier') { prod = 'Balance transfer credit card'; s = 55 + Math.min(30, Math.round(c.card / 100)); }
+    else if (c.segment === 'Idle cash') { prod = 'Fixed rate saver'; s = 72; }
+    else if (c.segment === 'Young, no savings') { prod = 'Regular saver'; s = 58; }
+    if (s >= min) out.push({ id: c.id, name: c.name, segment: c.segment, product: prod, score: s });
+  }
+  return out;
+}
+
+const LOGIC = {
+  fraud: {
+    start: () => ({}),
+    triage: (r) => {
+      const c = CAPTURE.fraud; r.v.c = c; const scam = /scam|payment/.test(c.fraud_type);
+      r.v.scam = scam; r.v.pri = scam && c.amount >= 1000 ? 'urgent' : scam || c.amount >= 500 ? 'high' : 'standard'; r.v.large = c.amount >= 10000;
+      r.v.route = scam ? 'Payment scam reimbursement review' : 'Card chargeback and refund';
+      return { log: ['Triage_Case', `${c.case_id}: ${r.v.pri} priority. ${r.v.route}`] };
+    },
+    contain: (r) => ({ task: TASK('comp', 'Fraud operations', `Contain the loss: ${r.v.c.case_id}`, `Priority ${r.v.pri}. Block the card or flag the account, and warn the payee bank if a payment left the account.`, [['Contained', 'Contained']], [{ name: 'action_taken', type: 'textarea', label: 'What you did' }]) }),
+    confirm: (r) => ({ task: TASK('comp', 'Fraud analyst', `Confirm the facts with ${r.v.c.customer}`, `Customer report: ${r.v.c.details} Confirm the payment, how the contact happened, and what was shared. Collect evidence.`, [['Confirmed', 'Facts confirmed'], ['Unreachable', 'Customer unreachable', true]], [{ name: 'evidence', type: 'textarea', label: 'Evidence collected' }],
+      { label: 'No contact in 2 days', outcome: 'Unreachable', outcomeLabel: 'Customer unreachable', note: 'No contact in 2 days. The run closed the case as unreachable.' }) }),
+    gate: (r) => ({ branch: r.v.scam ? 'scam' : 'else' }),
+    recall: (r) => ({ task: TASK('comp', 'Fraud analyst', `Ask the payee bank to return the money`, `Send a recall request to the bank that holds the account of ${r.v.c.payee}. Amount ${gbp(r.v.c.amount)}.`, [['Sent', 'Recall sent']], [{ name: 'reference', type: 'text', label: 'Recall reference' }]) }),
+    wait: () => ({ timer: { label: 'Waiting 5 days for the payee bank to answer.' } }),
+    recres: (r) => ({ task: TASK('comp', 'Fraud analyst', 'Record the recall result', 'Did the payee bank return any of the money?', [['Recovered', 'All recovered'], ['Partly', 'Partly recovered'], ['None', 'Nothing recovered']], [{ name: 'recovered_amount', type: 'number', label: 'Amount recovered', default: '0' }]) }),
+    chb: (r) => ({ task: TASK('comp', 'Card disputes', 'Raise a chargeback', `Raise a dispute with the card scheme for ${gbp(r.v.c.amount)} on ${r.v.c.product}.`, [['Raised', 'Chargeback raised']], [{ name: 'reference', type: 'text', label: 'Dispute reference' }]) }),
+    decide: (r) => ({ task: TASK('comp', 'Fraud decision maker', `Reimbursement decision: ${r.v.c.case_id}`, `Route: ${r.v.route}. Decide whether to reimburse the customer. A decline needs a reason.`, [['Reimburse', 'Reimburse in full'], ['Partial', 'Reimburse in part'], ['Decline', 'Decline', true]], [{ name: 'approved_amount', type: 'number', label: 'Amount to reimburse', default: String(r.v.c.amount) }]) }),
+    big: (r) => ({ branch: r.v.large ? 'large' : 'else' }),
+    senior: (r) => ({ task: TASK('comp', 'Senior approver', `Senior sign off: ${r.v.c.case_id}`, 'Payments of 10,000 or more need a second approver.', [['Approve', 'Approve'], ['Reject', 'Reject', true]]) }),
+    pay: (r) => { const v = lastAnswer(r, 'decide')?.values || {}; const ap = Number(v.approved_amount || 0); r.v.refund = ap > 0 ? ap : r.v.c.amount; return { log: ['Calculate_Payment', `Refund ${gbp(r.v.refund)} for ${r.v.c.case_id}`] }; },
+    letter: (r) => ({ log: ['Send_Outcome_Letter', `Outcome email sent for ${r.v.c.case_id}`] }),
+    watch: () => ({ timer: { label: 'Watching the account for 7 days.' } }),
+    close: (r) => ({ log: ['Close_Case', `${r.v.c.case_id} closed`] }),
+    decl: (r) => ({ log: ['Send_Decline_Letter', `Decline letter sent for ${r.v.c.case_id}, with review and ombudsman details`] }),
+    end_ok: (r) => ({ outcome: `Reimbursed. ${gbp(r.v.refund)} goes back to ${r.v.c.customer} and case ${r.v.c.case_id} closes.` }),
+    end_decl: (r) => ({ outcome: `Declined. The customer gets a letter with review rights for case ${r.v.c.case_id}.` }),
+    end_unr: (r) => ({ outcome: `The customer could not be reached. Case ${r.v.c.case_id} closes and can reopen on contact.` }),
+  },
+  upsell: {
+    start: () => ({}),
+    profile: (r) => { r.v.cust = profileCustomers(); const counts = {}; r.v.cust.forEach((c) => { counts[c.segment] = (counts[c.segment] || 0) + 1; }); r.v.segs = counts; return { log: ['Profile_Customers', Object.entries(counts).map(([k, v]) => `${k}: ${v}`).join(', ')] }; },
+    score: (r) => { const l = scoreCustomers(r.v.cust, 50); r.v.opps = l; r.v.high = l.filter((x) => x.score >= 70).length; r.v.avg = l.length ? Math.round(l.reduce((a, b) => a + b.score, 0) / l.length) : 0; r.v.expected = Math.round(l.reduce((a, b) => a + b.score, 0) / 100 * 0.35); return { log: ['Score_Propensity', `${l.length} eligible of ${r.v.cust.length}. Average score ${r.v.avg}. ${r.v.high} at 70 or more`] }; },
+    any: (r) => ({ branch: r.v.opps.length > 0 ? 'yes' : 'else' }),
+    mkt: (r) => ({ task: TASK('comp', 'Marketing', 'Approve the campaign: December cross-sell', `${r.v.opps.length} customers scored. Average score ${r.v.avg}. Approve the offers, ask for changes, or cancel.`, [['Approve', 'Approve'], ['Adjust', 'Ask for changes'], ['Cancel', 'Cancel', true]]) }),
+    comp: (r) => ({ task: TASK('comp', 'Compliance', 'Suitability and consent check', 'Check marketing consent, vulnerable customer flags, and that each offer is suitable. Opt outs and vulnerable customers are already excluded.', [['Approved', 'Approved'], ['Rejected', 'Rejected', true]]) }),
+    route: (r) => ({ branch: r.v.high > 0 ? 'high' : 'else' }),
+    rm: (r) => ({ task: TASK('comp', 'Relationship manager', 'Call the highest scoring customers', `${r.v.high} customers score 70 or more. Call them and record how many want to go ahead.`, [['Done', 'Calls done']], [{ name: 'interested', type: 'number', label: 'Customers interested', default: String(r.v.high) }]) }),
+    digital: (r) => ({ log: ['Send_Digital_Offers', `${r.v.opps.length} offers sent by app message and email`] }),
+    wait: () => ({ timer: { label: 'Waiting 7 days for customer responses.' } }),
+    rec: (r) => ({ task: TASK('comp', 'Marketing', 'Record the campaign results', `Enter how many of the ${r.v.opps.length} customers took up an offer. Expected about ${r.v.expected}.`, [['Good', 'Results on target'], ['Poor', 'Results below target', true]], [{ name: 'conversions', type: 'number', label: 'Customers who took up an offer', default: String(r.v.expected) }]) }),
+    measure: (r) => { const v = lastAnswer(r, 'rec')?.values || {}; r.v.conv = Number(v.conversions || 0); r.v.rate = r.v.opps.length ? Math.round(r.v.conv / r.v.opps.length * 1000) / 10 : 0; return { log: ['Measure_Uplift', `${r.v.conv} conversions, ${r.v.rate} percent, expected ${r.v.expected}`] }; },
+    retune: () => ({ task: TASK('comp', 'Analytics', 'Retune the propensity rules', 'Results were below target. Review the segment rules and score weights.', [['Done', 'Rules updated']], [{ name: 'change', type: 'textarea', label: 'What you changed' }]) }),
+    end_ok: (r) => ({ outcome: `Campaign measured. ${r.v.conv} ${r.v.conv === 1 ? 'customer' : 'customers'} took up an offer, a ${r.v.rate} percent conversion rate.` }),
+    end_retune: () => ({ outcome: 'Results were below target. The segment rules and score weights are retuned.' }),
+    end_none: () => ({ outcome: 'No eligible customers. The run ends with no campaign.' }),
+    end_cancel: () => ({ outcome: 'Cancelled by marketing. No offers go out.' }),
+    end_adj: () => ({ outcome: 'Marketing asked for changes. The campaign returns to analytics.' }),
+    end_comp: () => ({ outcome: 'Compliance rejected the offers. Nothing is sent.' }),
+  },
+  insights: {
+    start: () => ({}),
+    analyse: (r) => { const s = SAMPLES[CAPTURE.insightKey]; r.v.s = s; r.v.a = analyseChat(s.text); const a = r.v.a; return { log: ['Analyse_Conversation', `Sentiment ${a.sentiment}, churn ${a.churn_risk} (${a.churn_score}), top interest ${a.top_interest}, propensity ${a.propensity}`] }; },
+    churn: (r) => ({ branch: r.v.a.churn_risk === 'high' ? 'high' : 'else' }),
+    ret: (r) => ({ task: TASK('comp', 'Retention team', 'Retention call: NW001', `Churn score ${r.v.a.churn_score}. Sentiment ${r.v.a.sentiment}. Call the customer, fix the cause, and record the result.`, [['Retained', 'Customer retained'], ['Lost', 'Customer leaving', true]], [{ name: 'cause', type: 'textarea', label: 'Cause of the problem' }],
+      { label: 'No call in 2 days', outcome: 'Lost', outcomeLabel: 'Customer leaving', note: 'No call in 2 days. The run counted the customer as leaving.' }) }),
+    int: (r) => ({ branch: r.v.a.propensity >= 60 ? 'yes' : 'else' }),
+    log: (r) => ({ log: ['Log_Insight', `Sentiment ${r.v.a.sentiment}, churn ${r.v.a.churn_risk}, interest ${r.v.a.top_interest}`] }),
+    offer: (r) => ({ log: ['Build_Next_Best_Offer', `${r.v.a.next_product}, score ${r.v.a.propensity}`] }),
+    rev: (r) => ({ task: TASK('comp', 'Marketing', `Approve the offer: ${r.v.a.next_product}`, `Propensity ${r.v.a.propensity}. Check consent and suitability before the offer goes out.`, [['Send', 'Send the offer'], ['Hold', 'Hold', true]]) }),
+    wait: () => ({ timer: { label: 'Waiting 3 days for the customer reply.' } }),
+    res: () => ({ task: TASK('comp', 'Relationship manager', 'Record the customer reply', 'Did the customer take up the offer?', [['Accepted', 'Accepted'], ['Declined', 'Declined'], ['NoReply', 'No reply']]) }),
+    end_logged: (r) => ({ outcome: `Insight logged. Interest in ${r.v.a.top_interest}, propensity ${r.v.a.propensity}, churn risk ${r.v.a.churn_risk}.` }),
+    end_lost: () => ({ outcome: 'The customer is leaving. The retention team records the cause.' }),
+    end_hold: () => ({ outcome: 'The offer is on hold after review.' }),
+    end_won: (r) => ({ outcome: `Offer accepted. The customer takes the ${r.v.a.next_product}.` }),
+    end_decl: () => ({ outcome: 'Offer declined. The propensity model learns from the reply.' }),
+    end_nr: () => ({ outcome: 'No reply in 3 days. The offer closes.' }),
+  },
+};
+
+function setItem() {}
+
+/* ---------- Engine */
+let selected = 'fraud';
+const runs = {};      // one run per workflow, kept in this page
+let layoutCache = {};
+
+function outEdges(w, id) { return WF[w].edges.filter((e) => e[0] === id); }
+function newRun(w) {
+  const run = { w, status: 'running', startedAt: Date.now(), steps: {}, taken: new Set(), v: {}, answers: {}, answered: [], tasks: [], timers: [], log: [], systems: new Set(), checklist: null, outcome: '', token: 0 };
+  run.mark = (id, st) => { run.steps[id] = { ...(run.steps[id] || {}), status: st }; if (selected === w) paint(); };
+  run.pushLog = (tool, detail) => { run.log.push({ at: new Date(), tool, detail }); if (tool.length) run.systems.add(tool); if (selected === w) renderSide(); };
+  return run;
+}
+async function startRun(w) {
+  const run = newRun(w); runs[w] = run; run.token = Date.now();
+  selected = w; renderAll();
+  await pump(run, 'start');
+}
+async function pump(run, id) {
+  const w = run.w; const token = run.token;
+  while (id) {
+    if (run.token !== token) return;
+    const node = WF[w].nodes.find((n) => n.id === id);
+    run.mark(id, 'running'); await sleep(420);
+    if (run.token !== token) return;
+    const res = await LOGIC[w][id](Object.assign(run, { v: run.v }), run) || {};
+    if (res.log) run.pushLog(res.log[0], res.log[1]);
+    if (res.task) { run.mark(id, 'waiting'); run.tasks.push({ id, ...res.task, openedAt: new Date() }); run.status = 'waiting'; renderAll(); return; }
+    if (res.timer) { run.mark(id, 'waiting'); run.timers.push({ id, label: res.timer.label, openedAt: new Date() }); run.status = 'waiting'; renderAll(); return; }
+    run.steps[id] = { ...(run.steps[id] || {}), status: 'completed', branch: res.branch || null };
+    if (res.outcome) { finish(run, res.outcome); return; }
+    id = nextNode(run, id, res.branch);
+    run.status = 'running';
+  }
+}
+function nextNode(run, id, branch) {
+  const edges = outEdges(run.w, id);
+  const e = (branch != null ? edges.find((x) => x[2] === branch) || edges.find((x) => x[2] === 'else') : edges[0]);
+  if (!e) return null;
+  run.taken.add(`${e[0]}>${e[1]}>${e[2] || ''}`);
+  return e[1];
+}
+function finish(run, outcome) {
+  run.status = 'completed'; run.outcome = outcome; run.endedAt = Date.now();
+  WF[run.w].nodes.forEach((n) => { if (!run.steps[n.id]) run.steps[n.id] = { status: 'skipped' }; });
+  renderAll();
+}
+function answer(run, taskId, outcomeId, outcomeLabel, values, comment, meta) {
+  const t = run.tasks.find((x) => x.id === taskId); if (!t) return;
+  run.tasks = run.tasks.filter((x) => x.id !== taskId);
+  run.answers[taskId] = { decision: outcomeId, values, comment };
+  run.answered.push({ id: taskId, role: t.role, roleLabel: t.roleLabel, subject: t.subject, choice: outcomeLabel, values, comment, meta, at: new Date() });
+  run.steps[taskId] = { status: 'completed', branch: outcomeId };
+  const e = outEdges(run.w, taskId).find((x) => x[2] === outcomeId);
+  if (!e) { finish(run, 'Finished.'); return; }
+  run.taken.add(`${e[0]}>${e[1]}>${e[2] || ''}`);
+  run.status = 'running'; renderAll();
+  pump(run, e[1]);
+}
+function skipTimer(run, id) {
+  run.timers = run.timers.filter((x) => x.id !== id);
+  run.steps[id] = { status: 'completed', branch: null };
+  const e = outEdges(run.w, id)[0]; run.taken.add(`${e[0]}>${e[1]}>${e[2] || ''}`);
+  run.status = 'running'; renderAll(); pump(run, e[1]);
+}
+
+/* ---------- Left list */
+function renderCards() {
+  const root = $('#cards'); root.innerHTML = '';
+  for (const [k, w] of Object.entries(WF)) {
+    const c = el('article', `wf${k === selected ? ' sel' : ''}`);
+    const top = el('div', 'wf-top'); const t = el('div'); const h = el('h3', null, w.title);
+    t.append(h, el('div', 'who', w.who)); top.append(el('span', 'wf-n', `0${w.n}`), t);
+    const more = el('div', 'more'); more.append(el('p', null, w.summary));
+    const ul = el('ul'); w.branches.forEach((b) => ul.append(el('li', null, b))); more.append(ul);
+    const inp = el('div', 'input'); inp.innerHTML = w.input.map((l) => l.replace(/&/g, '&amp;').replace(/</g, '&lt;')).join('<br>'); more.append(inp);
+    if (k === 'insights') { const sm = el('div', 'sample'); sm.append(el('label', null, 'Sample conversation')); const sel = el('select'); for (const [sk, sv] of Object.entries(SAMPLES)) { const op = el('option', null, sv.label); op.value = sk; sel.append(op); } sel.value = CAPTURE.insightKey; sel.addEventListener('click', (e) => e.stopPropagation()); sel.addEventListener('change', () => { CAPTURE.insightKey = sel.value; }); sm.append(sel); more.append(sm); }
+    const r = runs[k]; const btn = el('button', 'btn', r ? 'Start a new run →' : 'Start run →'); btn.type = 'button';
+    btn.disabled = Boolean(r && r.status !== 'completed');
+    if (btn.disabled) btn.textContent = 'Running…';
+    btn.addEventListener('click', (e) => { e.stopPropagation(); startRun(k); });
+    more.append(btn, el('div', 'runline', r ? `Run started ${clock(new Date(r.startedAt))} · ${statusText(r)}` : `Artemis workflow ${w.artemis}`));
+    c.append(top, more);
+    c.addEventListener('click', () => { selected = k; renderAll(); });
+    root.append(c);
+  }
+}
+const statusText = (r) => (r.status === 'completed' ? 'Completed' : r.status === 'waiting' ? 'Waiting for someone' : 'Running');
+
+/* ---------- Diagram */
+const NW = 232, NH = 54, LANE = 276, ROW = 90, PAD = 26;
+function layout(w) {
+  const def = WF[w]; const pos = {};
+  for (const n of def.nodes) pos[n.id] = { x: PAD + n.lane * LANE, y: 34 + n.row * ROW, n };
+  const rows = Math.max(...def.nodes.map((n) => n.row)), lanes = Math.max(...def.nodes.map((n) => n.lane));
+  return { pos, width: PAD * 2 + lanes * LANE + NW, height: 34 + rows * ROW + NH + PAD };
+}
+function route(s, t, key, counts) {
+  const cx = (p) => p.x + NW / 2;
+  const off = () => { const n = counts[key] = (counts[key] || 0) + 1; const k = Math.ceil((n - 1) / 2) * 6; return (n % 2 ? 1 : -1) * k; };
+  if (s.n.lane === t.n.lane && t.n.row === s.n.row + 1) return { d: `M${cx(s)},${s.y + NH} L${cx(t)},${t.y}`, lx: cx(s) + 8, ly: s.y + NH + 16, anchor: 'start' };
+  if (s.n.row === t.n.row) { const r = t.n.lane > s.n.lane; const x1 = r ? s.x + NW : s.x, x2 = r ? t.x : t.x + NW; return { d: `M${x1},${s.y + NH / 2} L${x2},${t.y + NH / 2}`, lx: (x1 + x2) / 2, ly: s.y + NH / 2 - 6, anchor: 'middle' }; }
+  if (t.n.lane > s.n.lane) { const gap = s.x + NW + (LANE - NW) / 2 + off(); return { d: `M${s.x + NW},${s.y + NH / 2} L${gap},${s.y + NH / 2} L${gap},${t.y + NH / 2} L${t.x},${t.y + NH / 2}`, lx: s.x + NW + 4, ly: s.y + NH / 2 - 6, anchor: 'start' }; }
+  const gap = t.x + NW + (LANE - NW) / 2 + off();
+  if (t.n.lane === s.n.lane) return { d: `M${s.x + NW},${s.y + NH / 2} L${gap},${s.y + NH / 2} L${gap},${t.y - 12} L${cx(t)},${t.y - 12} L${cx(t)},${t.y}`, lx: s.x + NW + 4, ly: s.y + NH / 2 - 6, anchor: 'start' };
+  return { d: `M${cx(s)},${s.y + NH} L${cx(s)},${s.y + NH + 12} L${gap},${s.y + NH + 12} L${gap},${t.y - 12} L${cx(t)},${t.y - 12} L${cx(t)},${t.y}`, lx: cx(s) + 6, ly: s.y + NH + 24, anchor: 'start' };
+}
+function drawGraph() {
+  const w = selected; const def = WF[w]; const svg = $('#graph'); svg.innerHTML = '';
+  $('#g-title').textContent = `${def.title} · ${def.artemis}`;
+  const { pos, width, height } = layout(w);
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`); svg.setAttribute('width', width);
+  const eg = sv('g'), lg = sv('g'), ng = sv('g'); svg.append(eg, lg, ng);
+  const counts = {};
+  for (const [f, t, h, label] of def.edges) {
+    const s = pos[f], d = pos[t]; const r = route(s, d, `${Math.min(s.n.lane, d.n.lane)}`, counts);
+    const p = sv('path', { d: r.d, class: 'edge' }); p.dataset.k = `${f}>${t}>${h || ''}`; eg.append(p);
+    if (label) {
+      const wd = label.length * 5.6 + 10; const x = r.anchor === 'middle' ? r.lx - wd / 2 : r.lx - 2;
+      lg.append(sv('rect', { x, y: r.ly - 11, width: wd, height: 14, rx: 4, class: 'elabel-bg' }));
+      const tx = sv('text', { x: r.anchor === 'middle' ? r.lx : r.lx + 3, y: r.ly, 'text-anchor': r.anchor === 'middle' ? 'middle' : 'start', class: 'elabel' }, label); tx.dataset.k = p.dataset.k; lg.append(tx);
+    }
+  }
+  const loopNode = pos.loop, childNode = pos.draft;
+  if (false && loopNode && childNode) eg.append(sv('path', { d: `M${loopNode.x + NW},${loopNode.y + NH / 2} L${childNode.x},${childNode.y + NH / 2}`, class: 'edge child' }));
+  for (const [id, p] of Object.entries(pos)) {
+    const g = sv('g', { class: `node${p.n.child ? ' child' : ''}`, transform: `translate(${p.x},${p.y})` }); g.dataset.id = id;
+    const rx = p.n.type === 'end' || p.n.type === 'decision' || p.n.type === 'start' ? 27 : 10;
+    g.append(sv('rect', { width: NW, height: NH, rx, class: 'box' }));
+    const icon = p.n.type === 'person' ? '◉' : p.n.type === 'decision' ? '◆' : p.n.type === 'end' ? '■' : p.n.type === 'delay' ? '◷' : '●';
+    g.append(sv('text', { x: 14, y: 24, class: 'ns' }, icon));
+    const lt = sv('text', { x: 32, y: 24, class: 'nl' }, p.n.label); g.append(lt);
+    g.append(sv('text', { x: 32, y: 42, class: 'ns' }, p.n.sub));
+    ng.append(g);
+    if (p.n.actor) {
+      let tx = 10;
+      const pill = (text, cls) => { const gg = sv('g', { class: `pill ${cls}` }); const rc = sv('rect', { x: tx, y: -8, height: 15, rx: 7.5 }); const t2 = sv('text', { x: tx + 7, y: 3 }, text); gg.append(rc, t2); g.append(gg); const wd = t2.getComputedTextLength() + 14; rc.setAttribute('width', wd); tx += wd + 4; };
+      pill(p.n.actor[1], p.n.actor[0]); if (p.n.actor[2]) pill(p.n.actor[2], 'ch');
+    }
+    if (lt.getComputedTextLength() > NW - 40) { lt.setAttribute('textLength', NW - 40); lt.setAttribute('lengthAdjust', 'spacingAndGlyphs'); }
+  }
+  paint();
+}
+function paint() {
+  const run = runs[selected];
+  document.querySelectorAll('#graph .node').forEach((n) => { const st = run?.steps[n.dataset.id]?.status || ''; n.setAttribute('class', `node${n.classList.contains('child') ? ' child' : ''} ${st}`); });
+  document.querySelectorAll('#graph .edge[data-k], #graph .elabel').forEach((p) => {
+    const taken = run?.taken.has(p.dataset.k); p.setAttribute('class', `${p.tagName === 'path' ? 'edge' : 'elabel'}${taken ? ' taken' : ''}`);
+  });
+  const state = $('#g-state');
+  if (!run) { state.className = 'state'; state.textContent = 'Not started'; }
+  else if (run.status === 'completed') { state.className = 'state completed'; state.textContent = 'Completed'; }
+  else if (run.status === 'waiting') { state.className = 'state waiting'; state.textContent = 'Waiting for someone'; }
+  else { state.className = 'state running'; state.textContent = 'Running'; }
+  const out = $('#g-outcome'); out.style.display = run?.status === 'completed' ? 'block' : 'none'; out.textContent = run?.outcome ? `Outcome: ${run.outcome}` : '';
+  $('#g-foot').textContent = run ? `Run started ${clock(new Date(run.startedAt))} · Artemis workflow ${WF[selected].artemis} v1.0.0 · durable` : 'Press Start run. Each step lights up as the workflow runs. Grey branches are paths not taken.';
+}
+
+/* ---------- Right: inbox, checklist, log */
+function renderSide() {
+  const root = $('#side'); const run = runs[selected]; root.innerHTML = '';
+  if (!run) { root.append(el('div', 'empty', 'When the workflow needs a person, a card appears here. Answer it and the run moves on.')); return; }
+  // Summary on top when finished
+  if (run.status === 'completed') {
+    const s = el('div', 'summary'); s.append(el('div', 'label', 'Run summary'), el('h3', null, run.outcome));
+    const dl = el('dl', 'answer'); const add = (k, v) => { if (v) dl.append(el('dt', null, k), el('dd', null, v)); };
+    const secs = Math.round((run.endedAt - run.startedAt) / 1000); add('Time taken', `${secs} s in this demo`);
+    add('People answered', run.answered.map((a) => `${a.roleLabel}: ${a.choice}`).join(' · '));
+    add('Systems used', [...run.systems].join(', '));
+    const done = Object.values(run.steps).filter((x) => x.status === 'completed').length, skip = Object.values(run.steps).filter((x) => x.status === 'skipped').length;
+    add('Steps', `${done} completed, ${skip} not needed on this path`);
+    s.append(dl); root.append(s);
+  }
+  // Open tasks
+  for (const t of run.tasks) root.append(taskCard(run, t));
+  for (const t of run.timers) {
+    const c = el('div', 'task timer'); const who = el('div', 'who'); who.append(Object.assign(el('span', 'tg sys', 'Timer'))); c.append(who, el('h3', null, 'The workflow is waiting'), el('p', null, t.label));
+    const b = el('button', 'btn small', 'Skip the wait →'); b.type = 'button'; b.addEventListener('click', () => skipTimer(run, t.id)); c.append(b); root.append(c);
+  }
+  if (!run.tasks.length && !run.timers.length && run.status !== 'completed') root.append(el('div', 'empty', 'The workflow is working. Cards for people appear here.'));
+  // Answered
+  if (run.answered.length) {
+    root.append(el('div', 'section', 'Answered'));
+    for (const a of [...run.answered].reverse()) {
+      const c = el('div', 'task done'); const who = el('div', 'who'); who.append(el('span', `tg ${a.role === 'rm' ? 'rm' : 'comp'}`, a.roleLabel), el('span', 'stamp', clock(a.at)));
+      c.append(who, el('h3', null, a.subject)); const dl = el('dl', 'answer'); dl.append(el('dt', null, 'Decision'), el('dd', null, a.choice));
+      for (const [k, v] of Object.entries(a.values || {})) if (v) dl.append(el('dt', null, k.replace(/_/g, ' ')), el('dd', null, v));
+      if (a.comment) dl.append(el('dt', null, 'Comment'), el('dd', null, a.comment)); if (a.meta) dl.append(el('dt', null, 'AI said'), el('dd', null, `${a.meta.ai} · ${a.meta.override ? 'overridden by the approver' : 'followed'}`)); c.append(dl); root.append(c);
+    }
+  }
+  // Checklist
+  if (run.checklist) {
+    root.append(el('div', 'section', `Case checklist · ${run.v.cs.case_id}`));
+    const ul = el('ul', 'check-list'); for (const [item, st] of run.checklist) { const li = el('li'); li.append(el('span', null, item), el('span', `s ${st}`, st)); ul.append(li); } root.append(ul);
+  }
+  // Log
+  if (run.log.length) {
+    root.append(el('div', 'section', 'Run log'));
+    const ul = el('ul', 'log'); for (const l of [...run.log].reverse()) { const li = el('li'); const d = el('div'); const b = el('b', null, l.tool); d.append(b, document.createTextNode(` · ${l.detail}`)); li.append(el('time', null, clock(l.at)), d); ul.append(li); } root.append(ul);
+  }
+}
+/* ---------- Decision packs: what the approver sees before deciding.
+   Facts come from the tool data captured for this demo. The AI recommendation is simulated: rules written over those facts. */
+const lastAnswer = (run, id) => run.answered.find((a) => a.id === id);
+const say = (a, none) => (a ? `${a.choice}${a.comment ? `: ${a.comment}` : ''}` : none);
+const AI = (decision, label, confidence, headline, reasons, watch, comment, fieldDefaults) => ({ decision, label, confidence, headline, reasons, watch, comment, fieldDefaults });
+
+/* ---------- Decision packs: what the person sees before deciding. The AI recommendation is simulated rules over the sample data. */
+const PACKS = {
+  fraud: {
+    contain: (run) => ({ facts: [['Case', run.v.c.case_id], ['Customer', run.v.c.customer], ['Product', run.v.c.product], ['Amount', gbp(run.v.c.amount)], ['Priority', run.v.pri]], tables: [], ai: null }),
+    confirm: (run) => ({
+      facts: [['Case', run.v.c.case_id], ['Customer', run.v.c.customer], ['Type', run.v.c.fraud_type.replace('_', ' ')], ['Payee', run.v.c.payee], ['In the customer words', run.v.c.details]],
+      tables: [{ title: 'What to confirm', head: ['Question', 'Why it matters'], rows: [['How did the contact start?', 'Identifies the scam type'], ['Were codes or passwords shared?', 'Affects the reimbursement decision'], ['Was the payee new?', 'New payees carry more risk'], ['Any other payments?', 'Finds further losses']] }], ai: null,
+    }),
+    recall: (run) => ({ facts: [['Case', run.v.c.case_id], ['Payee', run.v.c.payee], ['Amount', gbp(run.v.c.amount)], ['Contain step', say(lastAnswer(run, 'contain'), 'n/a')]], tables: [], ai: null }),
+    recres: (run) => ({ facts: [['Case', run.v.c.case_id], ['Amount sent', gbp(run.v.c.amount)], ['Recall reference', lastAnswer(run, 'recall')?.values?.reference || 'not recorded']], tables: [], ai: null }),
+    chb: (run) => ({ facts: [['Case', run.v.c.case_id], ['Product', run.v.c.product], ['Amount', gbp(run.v.c.amount)]], tables: [], ai: null }),
+    decide: (run) => ({
+      facts: [['Case', run.v.c.case_id], ['Customer', run.v.c.customer], ['Amount', gbp(run.v.c.amount)], ['Route', run.v.route], ['Facts check', say(lastAnswer(run, 'confirm'), 'n/a')], ['Recovered', lastAnswer(run, 'recres') ? `${lastAnswer(run, 'recres').choice}${lastAnswer(run, 'recres').values?.recovered_amount ? `, ${gbp(lastAnswer(run, 'recres').values.recovered_amount)}` : ''}` : 'Not a payment recall']],
+      tables: [{ title: 'Reimbursement tests', head: ['Test', 'Result'], rows: [['Reported promptly', 'Yes'], ['Payment sent after a phone call', 'Yes'], ['Codes or passwords shared', 'No'], ['Signs of first party fraud', 'None found']] }],
+      ai: AI('Reimburse', 'Reimburse in full', 'High', `Reimburse ${gbp(run.v.c.amount)}. The tests point to a genuine scam victim.`, ['The customer reported within a day.', 'The payment followed a call from someone posing as the bank.', 'No codes were shared and no first party fraud signs appear.'], ['A claim of 10,000 or more needs a second approver.', 'Keep the evidence on file.'], 'Reimburse in full. Genuine scam, prompt report, no shared codes.', { approved_amount: String(run.v.c.amount) }),
+    }),
+    senior: (run) => ({ facts: [['Case', run.v.c.case_id], ['Amount', gbp(run.v.c.amount)], ['Decision', say(lastAnswer(run, 'decide'))]], tables: [], ai: null }),
+  },
+  upsell: {
+    mkt: (run) => ({
+      facts: [['Campaign', 'December cross-sell'], ['Customers profiled', String(run.v.cust.length)], ['Eligible', String(run.v.opps.length)], ['Excluded', `${run.v.cust.length - run.v.opps.length} (opt out, vulnerable, or low score)`], ['Segments', Object.entries(run.v.segs).map(([k, v]) => `${k} ${v}`).join(', ')]],
+      tables: [{ title: 'Scored opportunities', head: ['Customer', 'Segment', 'Product', 'Score'], rows: run.v.opps.map((o) => [o.name, o.segment, o.product, String(o.score)]) }],
+      ai: AI('Approve', 'Approve', 'High', `Approve. ${run.v.opps.length} customers match a clear need, with an average score of ${run.v.avg}.`, ['Each offer follows a real need such as a mortgage renewal or a card balance.', 'Opt outs and vulnerable customers are already excluded.'], ['Compliance still checks suitability.'], 'Approved. Offers follow a clear customer need.'),
+    }),
+    comp: (run) => ({
+      facts: [['Eligible', String(run.v.opps.length)], ['Excluded', String(run.v.cust.length - run.v.opps.length)], ['Marketing', say(lastAnswer(run, 'mkt'))]],
+      tables: [{ title: 'Checks', head: ['Check', 'Result'], rows: [['Marketing consent', 'Held for every eligible customer'], ['Vulnerable customer flag', 'Excluded'], ['Product suitability', 'Matched to the segment'], ['Fair value', 'Reviewed']] }],
+      ai: AI('Approved', 'Approved', 'Medium', 'Approve. Each offer matches a stated need and no flagged customer is included.', ['Consent is on file.', 'No vulnerable customer is in the list.'], ['Check the wording on any balance transfer offer.'], 'Approved. Consent held, no vulnerable customers, offers suitable.'),
+    }),
+    rm: (run) => ({ facts: [['Customers to call', String(run.v.high)]], tables: [{ title: 'Call list', head: ['Customer', 'Product', 'Score'], rows: run.v.opps.filter((o) => o.score >= 70).map((o) => [o.name, o.product, String(o.score)]) }], ai: null }),
+    rec: (run) => ({ facts: [['Offers sent', String(run.v.opps.length)], ['Expected take up', String(run.v.expected)]], tables: [], ai: null }),
+    retune: (run) => ({ facts: [['Conversions', String(run.v.conv)], ['Expected', String(run.v.expected)]], tables: [], ai: null }),
+  },
+  insights: {
+    ret: (run) => ({
+      facts: [['Customer', 'NW001'], ['Churn score', `${run.v.a.churn_score} (${run.v.a.churn_risk})`], ['Sentiment', String(run.v.a.sentiment)], ['Interests', run.v.a.interests || 'none'], ['Suggested approach', 'Call within a day, name the problem, and offer a rate or fee review']],
+      tables: [{ title: 'Signals in the chat', head: ['Signal', 'Words found'], rows: run.v.a.signals.map((s) => [s[0], s[1]]) }], ai: null,
+    }),
+    rev: (run) => ({
+      facts: [['Customer', 'NW001'], ['Product', run.v.a.next_product], ['Propensity', String(run.v.a.propensity)], ['Interests', run.v.a.interests], ['Retention', lastAnswer(run, 'ret') ? say(lastAnswer(run, 'ret')) : 'Not at risk']],
+      tables: [{ title: 'Signals in the chat', head: ['Signal', 'Words found'], rows: run.v.a.signals.map((s) => [s[0], s[1]]) }],
+      ai: AI('Send', 'Send the offer', run.v.a.propensity >= 80 ? 'High' : 'Medium', `Send. The ${run.v.a.next_product} matches what the customer asked about.`, ['The customer raised this topic unprompted.', `The propensity score is ${run.v.a.propensity}.`], ['Check consent before sending.'], 'Send the offer. The customer asked about this product.'),
+    }),
+    res: (run) => ({ facts: [['Product', run.v.a.next_product], ['Propensity', String(run.v.a.propensity)]], tables: [], ai: null }),
+  },
+};
+
+const said = say;
+function packFor(run, t) { const f = PACKS[run.w]?.[t.id]; return f ? f(run, t) : { facts: [], tables: [], ai: null }; }
+function timeline(run) {
+  const rows = run.log.map((l) => ({ at: l.at, who: 'System', text: `${l.tool}: ${l.detail}` }));
+  for (const a of run.answered) rows.push({ at: a.at, who: a.roleLabel, text: `${a.subject}: ${a.choice}${a.comment ? ` (${a.comment})` : ''}` });
+  return rows.sort((x, y) => x.at - y.at);
+}
+
+/* ---------- Inbox card: short, with the AI suggestion and a button to open the full review */
+function taskCard(run, t) {
+  const pack = packFor(run, t);
+  const c = el('div', 'task'); const who = el('div', 'who'); who.append(el('span', `tg ${t.role === 'rm' ? 'rm' : 'comp'}`, t.roleLabel), el('span', 'stamp', `Waiting since ${clock(t.openedAt)}`));
+  c.append(who, el('h3', null, t.subject), el('p', null, t.message));
+  if (pack.ai) {
+    const a = el('div', 'ai-line'); a.append(el('span', 'ai-tag', 'AI suggests'), el('b', null, pack.ai.label), el('span', 'ai-conf', `${pack.ai.confidence} confidence`)); c.append(a);
+  }
+  const b = el('button', 'btn small', 'Review and decide →'); b.type = 'button'; b.addEventListener('click', () => openDrawer(run, t)); c.append(b);
+  if (t.timeout) { const sk = el('button', 'btn ghost small', `Skip ahead: ${t.timeout.label.toLowerCase()}`); sk.type = 'button'; sk.style.marginLeft = '6px'; sk.addEventListener('click', () => answer(run, t.id, t.timeout.outcome, t.timeout.outcomeLabel, {}, t.timeout.note, null)); c.append(sk); }
+  return c;
+}
+
+/* ---------- Review drawer: everything the approver needs, then a decision with a required comment */
+let drawerTask = null; let drawerPick = null;
+function openDrawer(run, t) { drawerTask = { w: run.w, id: t.id }; drawerPick = t.outcomes.length === 1 ? t.outcomes[0][0] : null; renderDrawer(); }
+function closeDrawer() { drawerTask = null; renderDrawer(); }
+function syncDrawer() {
+  if (!drawerTask) return;
+  const run = runs[drawerTask.w];
+  if (!run || selected !== drawerTask.w || !run.tasks.find((x) => x.id === drawerTask.id)) { drawerTask = null; renderDrawer(); }
+}
+function dTable(tb) {
+  const wrap = el('div'); wrap.append(el('div', 'section', tb.title));
+  const t = el('table', 'checks'); const h = el('tr'); tb.head.forEach((x) => h.append(el('th', null, x))); const th = el('thead'); th.append(h); t.append(th);
+  const body = el('tbody'); for (const r of tb.rows) { const tr = el('tr'); r.forEach((v, i) => tr.append(el('td', i === 1 && tb.head[1] === 'Status' ? 'r' : '', String(v)))); body.append(tr); }
+  t.append(body); wrap.append(t); return wrap;
+}
+function renderDrawer() {
+  const d = $('#drawer'); const bd = $('#backdrop');
+  if (!drawerTask) { d.hidden = true; bd.hidden = true; d.innerHTML = ''; return; }
+  const run = runs[drawerTask.w]; const t = run.tasks.find((x) => x.id === drawerTask.id); if (!t) { drawerTask = null; d.hidden = true; bd.hidden = true; return; }
+  const pack = packFor(run, t); d.hidden = false; bd.hidden = false; d.innerHTML = '';
+  const head = el('div', 'd-head'); const x = el('button', 'btn ghost small', 'Close'); x.type = 'button'; x.addEventListener('click', closeDrawer);
+  const hw = el('div', 'who'); hw.append(el('span', `tg ${t.role === 'rm' ? 'rm' : 'comp'}`, t.roleLabel), el('span', 'stamp', `Waiting since ${clock(t.openedAt)}`));
+  const ht = el('div'); ht.append(hw, el('h2', null, t.subject), el('p', 'd-msg', t.message)); head.append(ht, x); d.append(head);
+  const body = el('div', 'd-body'); d.append(body);
+
+  if (pack.ai) {
+    const a = el('div', 'ai-box'); const top = el('div', 'ai-top'); top.append(el('span', 'ai-tag', 'AI recommendation'), el('span', 'ai-conf', `${pack.ai.confidence} confidence`));
+    a.append(top, el('div', 'ai-dec', pack.ai.label), el('p', 'ai-head', pack.ai.headline));
+    a.append(el('div', 'label', 'Why'));
+    const ul = el('ul'); pack.ai.reasons.forEach((r) => ul.append(el('li', null, r))); a.append(ul);
+    a.append(el('div', 'label', 'Watch out for'));
+    const ul2 = el('ul'); pack.ai.watch.forEach((r) => ul2.append(el('li', null, r))); a.append(ul2);
+    a.append(el('p', 'ai-note', 'Simulated decision support: rules over the captured data. The person decides.'));
+    body.append(a);
+  } else {
+    body.append(el('div', 'ai-box none', 'No AI recommendation for this step. The answer depends on what the person reports.'));
+  }
+  if (pack.facts.length) {
+    body.append(el('div', 'section', 'Key facts'));
+    const dl = el('dl', 'facts'); for (const [k, v] of pack.facts) dl.append(el('dt', null, k), el('dd', null, v)); body.append(dl);
+  }
+  if (t.checks && t.checks.length) body.append(dTable({ title: 'Checks', head: ['Check', 'Result'], rows: t.checks.map((k) => [`${k.check}: ${k.detail}`, k.result]) }));
+  for (const tb of pack.tables) body.append(dTable(tb));
+  const tl = timeline(run);
+  if (tl.length) {
+    body.append(el('div', 'section', 'What happened so far'));
+    const ul = el('ul', 'log wide'); for (const r of tl) { const li = el('li'); li.append(el('time', null, clock(r.at)), Object.assign(el('div'), { innerHTML: '' })); const dv = li.lastChild; dv.append(el('b', null, r.who), document.createTextNode(` · ${r.text}`)); ul.append(li); } body.append(ul);
+  }
+
+  // Decision
+  const dec = el('div', 'd-decide'); dec.append(el('div', 'section', 'Your decision'));
+  const inputs = {};
+  for (const f of t.fields || []) {
+    const wrap = el('div', 'field'); wrap.append(el('label', null, f.label)); let i;
+    if (f.type === 'select') { i = el('select'); (f.options || []).forEach((o) => { const op = el('option', null, o); op.value = o; i.append(op); }); const dflt = pack.ai?.fieldDefaults?.[f.name]; if (dflt) i.value = dflt; } else if (f.type === 'number' || f.type === 'text') { i = el('input'); i.type = f.type; const dflt = pack.ai?.fieldDefaults?.[f.name]; if (dflt) i.value = dflt; } else { i = el('textarea'); }
+    inputs[f.name] = i; if (f.default != null && !i.value) i.value = f.default; wrap.append(i); if (pack.ai?.fieldDefaults?.[f.name]) wrap.append(el('div', 'hint', `Set to the AI suggestion: ${pack.ai.fieldDefaults[f.name]}. Change it if you prefer.`)); dec.append(wrap);
+  }
+  const seg = el('div', 'choices'); const warn = el('div', 'override'); warn.style.display = 'none';
+  const wrap = el('div', 'field'); wrap.append(el('label', null, 'Comment (required for every decision)'));
+  const cm = el('textarea'); cm.placeholder = 'Say what you checked and why you decided this way.'; cm.style.minHeight = '84px'; wrap.append(cm);
+  const useAi = pack.ai ? el('button', 'btn ghost small', 'Use the AI comment') : null; if (useAi) { useAi.type = 'button'; useAi.addEventListener('click', () => { cm.value = pack.ai.comment; if (!drawerPick) pick(pack.ai.decision); upd(); }); wrap.append(useAi); }
+  const err = el('div', 'err'); err.style.display = 'none'; const need = el('div', 'hint');
+  const submit = el('button', 'btn', 'Submit decision'); submit.type = 'button'; submit.disabled = true;
+  const btns = {};
+  function pick(id) { drawerPick = id; Object.entries(btns).forEach(([k, b]) => b.classList.toggle('on', k === id)); upd(); }
+  function upd() {
+    const ok = drawerPick && cm.value.trim().length >= 8; submit.disabled = !ok;
+    need.textContent = ok ? '' : (!drawerPick ? 'Pick a decision above to continue.' : 'Add a comment of at least 8 characters to continue.');
+    const diff = pack.ai && drawerPick && drawerPick !== pack.ai.decision; warn.style.display = diff ? 'block' : 'none';
+    if (diff) warn.textContent = `This differs from the AI recommendation (${pack.ai.label}). Say why in the comment.`;
+  }
+  t.outcomes.forEach(([id, label]) => { const b = el('button', 'btn ghost seg', label); b.type = 'button'; b.addEventListener('click', () => pick(id)); btns[id] = b; seg.append(b); });
+  if (drawerPick) { Object.entries(btns).forEach(([k, b]) => b.classList.toggle('on', k === drawerPick)); }
+  cm.addEventListener('input', upd);
+  submit.addEventListener('click', () => {
+    if (!drawerPick) return; if (cm.value.trim().length < 8) { err.textContent = 'Add a comment of at least a few words.'; err.style.display = 'block'; return; }
+    const label = t.outcomes.find((o) => o[0] === drawerPick)[1]; const values = Object.fromEntries(Object.entries(inputs).map(([k, v]) => [k, v.value]));
+    const meta = pack.ai ? { ai: pack.ai.label, override: drawerPick !== pack.ai.decision } : null;
+    drawerTask = null; renderDrawer(); answer(run, t.id, drawerPick, label, values, cm.value.trim(), meta);
+  });
+  dec.append(el('label', 'lbl', 'Decision'), seg, warn, wrap, err, submit, need); body.append(dec);
+  upd();
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
+$('#backdrop').addEventListener('click', closeDrawer);
+
+function renderAll() { renderCards(); drawGraph(); renderSide(); syncDrawer(); }
+$('#reset').addEventListener('click', () => { if (runs[selected]) { runs[selected].token = 0; delete runs[selected]; } renderAll(); });
+renderAll();
+</script>
+</body>
+</html>
+
