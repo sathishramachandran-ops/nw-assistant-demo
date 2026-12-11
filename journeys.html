@@ -283,10 +283,45 @@ const SAMPLES = {
   card: { label: 'Credit card balance transfer', text: 'Can you show my credit card balance? My spend is high this month. Could I do a balance transfer to a 0% card to save interest? Great, thanks.' },
   routine: { label: 'Routine question', text: 'What time does the branch open on Saturday? Thank you.' },
 };
-const CAPTURE = {
-  fraud: { case_id: 'NWC-50021', customer: 'Amelia Hughes', customer_id: 'NW001', product: 'FlexAccount ending 4821', fraud_type: 'payment_scam', amount: 1200, payee: 'J Smith', details: 'A caller posed as the bank. I sent 1,200 by bank transfer on 9 December. I shared no codes.' },
-  insightKey: 'churn',
+const FRAUD_CASES = {
+  scam: { label: 'Phone scam, new payee', case_id: 'NWC-50021', customer: 'Amelia Hughes', customer_id: 'NW001', product: 'FlexAccount ending 4821', fraud_type: 'payment_scam', amount: 1200, payee: 'J Smith', prior: 0, details: 'A caller posed as the bank. I sent £1,200 by bank transfer on 9 December. I shared no codes.' },
+  card: { label: 'Card fraud, small amount', case_id: 'NWC-50022', customer: 'Amelia Hughes', customer_id: 'NW001', product: 'Debit card ending 4821', fraud_type: 'card_fraud', amount: 89.99, payee: 'Amazon Marketplace', prior: 0, details: 'I did not make this online purchase. I still have my card.' },
+  large: { label: 'Large impersonation scam', case_id: 'NWC-50023', customer: 'Priya Nair', customer_id: 'NW003', product: 'FlexAccount ending 3388', fraud_type: 'payment_scam', amount: 12500, payee: 'HMRC Tax Refund Team', prior: 0, details: 'A text said I was owed a tax refund. I paid a release fee by bank transfer and then lost contact.' },
 };
+const INTEL = [
+  { name: 'J SMITH', age: 23, mule: 2, imp: false, flag: 'Possible mule account' },
+  { name: 'HMRC TAX REFUND TEAM', age: 9, mule: 0, imp: true, flag: 'Government impersonation' },
+  { name: 'QUICK DEALS LTD', age: 12, mule: 1, imp: false, flag: 'Adverse media' },
+  { name: 'CRYPTOGAIN', age: 40, mule: 0, imp: false, flag: 'Unregulated crypto platform' },
+  { name: 'M PATEL', age: 2100, mule: 0, imp: false, flag: null },
+  { name: 'A WILLIAMS', age: 41, mule: 1, imp: false, flag: null },
+];
+/* Same rules as the nw_fraud_risk_score tool in the Artemis project (a demo model on sample data). */
+function riskScore(c) {
+  const f = []; const add = (t, n) => f.push([t, n]);
+  const scam = /scam|payment/.test(c.fraud_type);
+  add(`Amount ${c.amount}`, c.amount < 100 ? 5 : c.amount < 500 ? 15 : c.amount < 2000 ? 30 : c.amount < 10000 ? 40 : 50);
+  add(scam ? 'Payment scam pattern' : 'Card fraud pattern', scam ? 20 : /card/.test(c.fraud_type) ? 10 : 5);
+  const up = String(c.payee || '').toUpperCase(); const intel = INTEL.find((i) => up.includes(i.name) || i.name.includes(up));
+  const flags = []; let hit = false;
+  if (scam && c.prior === 0) add('First payment to this payee', 15);
+  if (intel) {
+    if (intel.age < 90) add(`Payee account opened ${intel.age} days ago`, 10);
+    if (intel.mule > 0) { add(`${intel.mule} mule reports on the payee account`, intel.mule * 10); hit = true; flags.push(`Mule reports: ${intel.mule}`); }
+    if (intel.imp) { add('Payee name matches an impersonation list', 15); hit = true; flags.push('Impersonation list'); }
+    if (intel.flag) { hit = true; flags.push(intel.flag); }
+  }
+  const score = Math.min(99, f.reduce((a, x) => a + x[1], 0));
+  return { model: 'NW-FRAUD-ML v3.2 (demo model)', score, band: score >= 70 ? 'high' : score >= 40 ? 'medium' : 'low', factors: f, aml: { hit, flags }, age: intel ? intel.age : null };
+}
+/* Simulated AI insights. The live workflow uses the Fraud_Insights_Agent. */
+function fraudInsights(c, s) {
+  const rec = s.aml.hit ? 'Refer the payee account to the financial crime team, then contain the loss now.' : s.band === 'high' ? 'Treat the case as urgent and contain the loss now.' : s.band === 'medium' ? 'Confirm the facts with the customer before you act.' : 'A routine review is enough.';
+  const top = [...s.factors].sort((a, b) => b[1] - a[1]).slice(0, 2).map((x) => x[0].toLowerCase()).join(' and ');
+  return { rec, insights: [`The fraud score is ${s.score}, in the ${s.band} band.`, `The biggest factors are ${top}.`, s.aml.hit ? `The payee account is ${s.age} days old. Flags: ${s.aml.flags.join(', ')}.` : 'AML screening of the payee is clear.'],
+    watch: [s.band === 'high' ? 'The case is urgent.' : 'Normal handling time applies.', /scam/.test(c.fraud_type) ? 'Confirm that no codes or passwords were shared.' : 'Confirm that the customer still holds the card.'] };
+}
+const CAPTURE = { fraudKey: 'scam', insightKey: 'churn' };
 
 /* ---------- Workflow definitions: same nodes and edges as the Artemis workflows (v1.0.0). */
 const A = (kind, role, ch) => [kind, role, ch];
@@ -296,33 +331,39 @@ const SY = () => A('sys', 'System', '');
 const WF = {
   fraud: {
     n: 1, artemis: 'NW_Fraud_Investigation', title: 'Fraud investigation', who: 'Starts when the assistant registers a fraud case',
-    summary: 'Scores the case, contains the loss, confirms the facts with the customer, then recalls the money from the payee bank or raises a chargeback. A decision, a payment, a letter and a 7 day account watch follow.',
-    branches: ['Payment scams go to a payee bank recall. Card fraud goes to a chargeback.', 'An unreachable customer closes the case after 2 days.', 'A decline needs a written reason.', 'Payments of 10,000 or more need a second approver.', 'A reject at sign off sends a decline letter.'],
-    input: ['case_id      NWC-50021', 'customer     Amelia Hughes', 'product      FlexAccount ending 4821', 'type         payment scam', 'amount       £1,200', 'payee        J Smith'],
+    summary: 'Scores the case with a fraud model and AML screening, and an AI agent writes insights for the fraud team. The team contains the loss, confirms the facts, then recalls the money or raises a chargeback. A decision, a payment, a letter and a 7 day account watch follow.',
+    branches: ['An AML hit on the payee goes to the financial crime team first.', 'Payment scams go to a payee bank recall. Card fraud goes to a chargeback.', 'An unreachable customer closes the case after 2 days.', 'A decline needs a written reason.', 'Payments of 10,000 or more need a second approver.'],
+    input: ['case, customer, payee and amount come', 'from the sample case you pick below'],
     nodes: [
       { id: 'start', label: 'Case registered', sub: 'Fraud agent hands over', type: 'start', row: 0, lane: 0, actor: P('Customer', 'Chat') },
-      { id: 'triage', label: 'Score the case', sub: 'Function: Triage_Case', type: 'tool', row: 1, lane: 0, actor: SY() },
-      { id: 'contain', label: 'Contain the loss', sub: 'Block card, flag account', type: 'person', row: 2, lane: 0, actor: T('Fraud operations') },
-      { id: 'confirm', label: 'Confirm with customer', sub: 'Facts and evidence', type: 'person', row: 3, lane: 0, actor: T('Fraud analyst') },
-      { id: 'end_unr', label: 'Customer unreachable', sub: 'End', type: 'end', row: 3, lane: 1 },
-      { id: 'gate', label: 'Scam or card?', sub: 'Decision', type: 'decision', row: 4, lane: 0 },
-      { id: 'recall', label: 'Recall from payee bank', sub: 'Send the request', type: 'person', row: 5, lane: 0, actor: T('Fraud analyst') },
-      { id: 'chb', label: 'Raise a chargeback', sub: 'Card scheme dispute', type: 'person', row: 5, lane: 1, actor: T('Card disputes') },
-      { id: 'wait', label: 'Wait for the bank', sub: 'Timer, 5 days', type: 'delay', row: 6, lane: 0, actor: SY() },
-      { id: 'recres', label: 'Record the recall result', sub: 'Recovered or not', type: 'person', row: 7, lane: 0, actor: T('Fraud analyst') },
-      { id: 'decide', label: 'Reimbursement decision', sub: 'Full, part or decline', type: 'person', row: 8, lane: 0, actor: T('Fraud decision maker') },
-      { id: 'big', label: 'Large case?', sub: 'Decision', type: 'decision', row: 9, lane: 0 },
-      { id: 'senior', label: 'Senior sign off', sub: 'Approve or reject', type: 'person', row: 10, lane: 1, actor: T('Senior approver') },
-      { id: 'pay', label: 'Calculate the payment', sub: 'Function: Calculate_Payment', type: 'tool', row: 11, lane: 0, actor: SY() },
-      { id: 'decl', label: 'Send decline letter', sub: 'Function: Send_Decline_Letter', type: 'tool', row: 11, lane: 2, actor: SY() },
-      { id: 'letter', label: 'Send the outcome letter', sub: 'Function: Send_Outcome_Letter', type: 'tool', row: 12, lane: 0, actor: SY() },
-      { id: 'end_decl', label: 'Declined', sub: 'End', type: 'end', row: 12, lane: 2 },
-      { id: 'watch', label: 'Watch the account', sub: 'Timer, 7 days', type: 'delay', row: 13, lane: 0, actor: SY() },
-      { id: 'close', label: 'Close the case', sub: 'Function: Close_Case', type: 'tool', row: 14, lane: 0, actor: SY() },
-      { id: 'end_ok', label: 'Reimbursed', sub: 'End', type: 'end', row: 15, lane: 0 },
+      { id: 'triage', label: 'Triage the case', sub: 'Function: Triage_Case', type: 'tool', row: 1, lane: 0, actor: SY() },
+      { id: 'score', label: 'Fraud and AML score', sub: 'Tool: nw_fraud_risk_score', type: 'tool', row: 2, lane: 0, actor: SY() },
+      { id: 'aml', label: 'AML hit?', sub: 'Decision', type: 'decision', row: 3, lane: 0 },
+      { id: 'fin', label: 'Financial crime referral', sub: 'Refer or no action', type: 'person', row: 3, lane: 1, actor: T('Financial crime') },
+      { id: 'insights', label: 'AI insights for the team', sub: 'Agent: Fraud_Insights_Agent', type: 'tool', row: 4, lane: 0, actor: A('sys', 'AI agent', '') },
+      { id: 'contain', label: 'Contain the loss', sub: 'Block card, flag account', type: 'person', row: 5, lane: 0, actor: T('Fraud operations') },
+      { id: 'confirm', label: 'Confirm with customer', sub: 'Facts and evidence', type: 'person', row: 6, lane: 0, actor: T('Fraud analyst') },
+      { id: 'end_unr', label: 'Customer unreachable', sub: 'End', type: 'end', row: 6, lane: 1 },
+      { id: 'gate', label: 'Scam or card?', sub: 'Decision', type: 'decision', row: 7, lane: 0 },
+      { id: 'recall', label: 'Recall from payee bank', sub: 'Send the request', type: 'person', row: 8, lane: 0, actor: T('Fraud analyst') },
+      { id: 'chb', label: 'Raise a chargeback', sub: 'Card scheme dispute', type: 'person', row: 8, lane: 1, actor: T('Card disputes') },
+      { id: 'wait', label: 'Wait for the bank', sub: 'Timer, 5 days', type: 'delay', row: 9, lane: 0, actor: SY() },
+      { id: 'recres', label: 'Record the recall result', sub: 'Recovered or not', type: 'person', row: 10, lane: 0, actor: T('Fraud analyst') },
+      { id: 'decide', label: 'Reimbursement decision', sub: 'Full, part or decline', type: 'person', row: 11, lane: 0, actor: T('Fraud decision maker') },
+      { id: 'big', label: 'Large case?', sub: 'Decision', type: 'decision', row: 12, lane: 0 },
+      { id: 'senior', label: 'Senior sign off', sub: 'Approve or reject', type: 'person', row: 13, lane: 1, actor: T('Senior approver') },
+      { id: 'pay', label: 'Calculate the payment', sub: 'Function: Calculate_Payment', type: 'tool', row: 14, lane: 0, actor: SY() },
+      { id: 'decl', label: 'Send decline letter', sub: 'Function: Send_Decline_Letter', type: 'tool', row: 14, lane: 2, actor: SY() },
+      { id: 'letter', label: 'Send the outcome letter', sub: 'Function: Send_Outcome_Letter', type: 'tool', row: 15, lane: 0, actor: SY() },
+      { id: 'end_decl', label: 'Declined', sub: 'End', type: 'end', row: 15, lane: 2 },
+      { id: 'watch', label: 'Watch the account', sub: 'Timer, 7 days', type: 'delay', row: 16, lane: 0, actor: SY() },
+      { id: 'close', label: 'Close the case', sub: 'Function: Close_Case', type: 'tool', row: 17, lane: 0, actor: SY() },
+      { id: 'end_ok', label: 'Reimbursed', sub: 'End', type: 'end', row: 18, lane: 0 },
     ],
     edges: [
-      ['start', 'triage'], ['triage', 'contain'], ['contain', 'confirm', 'Contained', ''],
+      ['start', 'triage'], ['triage', 'score'], ['score', 'aml'], ['aml', 'fin', 'hit', 'AML hit'], ['aml', 'insights', 'else', 'Clear'],
+      ['fin', 'insights', 'Referred', 'Referred'], ['fin', 'insights', 'NoAction', 'No action'], ['insights', 'contain'],
+      ['contain', 'confirm', 'Contained', ''],
       ['confirm', 'gate', 'Confirmed', 'Confirmed'], ['confirm', 'end_unr', 'Unreachable', ''],
       ['gate', 'recall', 'scam', 'Payment scam'], ['gate', 'chb', 'else', 'Card'],
       ['recall', 'wait', 'Sent', ''], ['wait', 'recres'],
@@ -447,12 +488,16 @@ const LOGIC = {
   fraud: {
     start: () => ({}),
     triage: (r) => {
-      const c = CAPTURE.fraud; r.v.c = c; const scam = /scam|payment/.test(c.fraud_type);
+      const c = FRAUD_CASES[CAPTURE.fraudKey]; r.v.c = c; const scam = /scam|payment/.test(c.fraud_type);
       r.v.scam = scam; r.v.pri = scam && c.amount >= 1000 ? 'urgent' : scam || c.amount >= 500 ? 'high' : 'standard'; r.v.large = c.amount >= 10000;
       r.v.route = scam ? 'Payment scam reimbursement review' : 'Card chargeback and refund';
       return { log: ['Triage_Case', `${c.case_id}: ${r.v.pri} priority. ${r.v.route}`] };
     },
-    contain: (r) => ({ task: TASK('comp', 'Fraud operations', `Contain the loss: ${r.v.c.case_id}`, `Priority ${r.v.pri}. Block the card or flag the account, and warn the payee bank if a payment left the account.`, [['Contained', 'Contained']], [{ name: 'action_taken', type: 'textarea', label: 'What you did' }]) }),
+    score: (r) => { r.v.sc = riskScore(r.v.c); const s = r.v.sc; return { log: ['nw_fraud_risk_score', `Score ${s.score} (${s.band}). AML screening ${s.aml.hit ? 'hit: ' + s.aml.flags.join(', ') : 'clear'}`] }; },
+    aml: (r) => ({ branch: r.v.sc.aml.hit ? 'hit' : 'else' }),
+    fin: (r) => ({ task: TASK('comp', 'Financial crime', `Refer the payee account: ${r.v.c.case_id}`, `AML screening flagged ${r.v.c.payee}: ${r.v.sc.aml.flags.join(', ')}. Decide whether to file a suspicious activity report.`, [['Referred', 'Referred to financial crime'], ['NoAction', 'No referral needed', true]], [{ name: 'reference', type: 'text', label: 'Referral reference' }]) }),
+    insights: (r) => { r.v.ai = fraudInsights(r.v.c, r.v.sc); return { log: ['Fraud_Insights_Agent', `Recommendation: ${r.v.ai.rec}`] }; },
+    contain: (r) => ({ task: TASK('comp', 'Fraud operations', `Contain the loss: ${r.v.c.case_id}`, `Fraud score ${r.v.sc.score} (${r.v.sc.band}). Priority ${r.v.pri}. Block the card or flag the account, and warn the payee bank if a payment left the account.`, [['Contained', 'Contained']], [{ name: 'action_taken', type: 'textarea', label: 'What you did' }]) }),
     confirm: (r) => ({ task: TASK('comp', 'Fraud analyst', `Confirm the facts with ${r.v.c.customer}`, `Customer report: ${r.v.c.details} Confirm the payment, how the contact happened, and what was shared. Collect evidence.`, [['Confirmed', 'Facts confirmed'], ['Unreachable', 'Customer unreachable', true]], [{ name: 'evidence', type: 'textarea', label: 'Evidence collected' }],
       { label: 'No contact in 2 days', outcome: 'Unreachable', outcomeLabel: 'Customer unreachable', note: 'No contact in 2 days. The run closed the case as unreachable.' }) }),
     gate: (r) => ({ branch: r.v.scam ? 'scam' : 'else' }),
@@ -460,7 +505,7 @@ const LOGIC = {
     wait: () => ({ timer: { label: 'Waiting 5 days for the payee bank to answer.' } }),
     recres: (r) => ({ task: TASK('comp', 'Fraud analyst', 'Record the recall result', 'Did the payee bank return any of the money?', [['Recovered', 'All recovered'], ['Partly', 'Partly recovered'], ['None', 'Nothing recovered']], [{ name: 'recovered_amount', type: 'number', label: 'Amount recovered', default: '0' }]) }),
     chb: (r) => ({ task: TASK('comp', 'Card disputes', 'Raise a chargeback', `Raise a dispute with the card scheme for ${gbp(r.v.c.amount)} on ${r.v.c.product}.`, [['Raised', 'Chargeback raised']], [{ name: 'reference', type: 'text', label: 'Dispute reference' }]) }),
-    decide: (r) => ({ task: TASK('comp', 'Fraud decision maker', `Reimbursement decision: ${r.v.c.case_id}`, `Route: ${r.v.route}. Decide whether to reimburse the customer. A decline needs a reason.`, [['Reimburse', 'Reimburse in full'], ['Partial', 'Reimburse in part'], ['Decline', 'Decline', true]], [{ name: 'approved_amount', type: 'number', label: 'Amount to reimburse', default: String(r.v.c.amount) }]) }),
+    decide: (r) => ({ task: TASK('comp', 'Fraud decision maker', `Reimbursement decision: ${r.v.c.case_id}`, `Route: ${r.v.route}. Fraud score ${r.v.sc.score} (${r.v.sc.band}). Decide whether to reimburse the customer. A decline needs a reason.`, [['Reimburse', 'Reimburse in full'], ['Partial', 'Reimburse in part'], ['Decline', 'Decline', true]], [{ name: 'approved_amount', type: 'number', label: 'Amount to reimburse', default: String(r.v.c.amount) }]) }),
     big: (r) => ({ branch: r.v.large ? 'large' : 'else' }),
     senior: (r) => ({ task: TASK('comp', 'Senior approver', `Senior sign off: ${r.v.c.case_id}`, 'Payments of 10,000 or more need a second approver.', [['Approve', 'Approve'], ['Reject', 'Reject', true]]) }),
     pay: (r) => { const v = lastAnswer(r, 'decide')?.values || {}; const ap = Number(v.approved_amount || 0); r.v.refund = ap > 0 ? ap : r.v.c.amount; return { log: ['Calculate_Payment', `Refund ${gbp(r.v.refund)} for ${r.v.c.case_id}`] }; },
@@ -591,7 +636,7 @@ function renderCards() {
     const more = el('div', 'more'); more.append(el('p', null, w.summary));
     const ul = el('ul'); w.branches.forEach((b) => ul.append(el('li', null, b))); more.append(ul);
     const inp = el('div', 'input'); inp.innerHTML = w.input.map((l) => l.replace(/&/g, '&amp;').replace(/</g, '&lt;')).join('<br>'); more.append(inp);
-    if (k === 'insights') { const sm = el('div', 'sample'); sm.append(el('label', null, 'Sample conversation')); const sel = el('select'); for (const [sk, sv] of Object.entries(SAMPLES)) { const op = el('option', null, sv.label); op.value = sk; sel.append(op); } sel.value = CAPTURE.insightKey; sel.addEventListener('click', (e) => e.stopPropagation()); sel.addEventListener('change', () => { CAPTURE.insightKey = sel.value; }); sm.append(sel); more.append(sm); }
+    const PK = { fraud: { opts: FRAUD_CASES, key: 'fraudKey', label: 'Sample case' }, insights: { opts: SAMPLES, key: 'insightKey', label: 'Sample conversation' } }[k]; if (PK) { const sm = el('div', 'sample'); sm.append(el('label', null, PK.label)); const sel = el('select'); for (const [sk, sv] of Object.entries(PK.opts)) { const op = el('option', null, sv.label); op.value = sk; sel.append(op); } sel.value = CAPTURE[PK.key]; sel.addEventListener('click', (e) => e.stopPropagation()); sel.addEventListener('change', () => { CAPTURE[PK.key] = sel.value; }); sm.append(sel); more.append(sm); }
     const r = runs[k]; const btn = el('button', 'btn', r ? 'Start a new run →' : 'Start run →'); btn.type = 'button';
     btn.disabled = Boolean(r && r.status !== 'completed');
     if (btn.disabled) btn.textContent = 'Running…';
@@ -722,23 +767,36 @@ const lastAnswer = (run, id) => run.answered.find((a) => a.id === id);
 const say = (a, none) => (a ? `${a.choice}${a.comment ? `: ${a.comment}` : ''}` : none);
 const AI = (decision, label, confidence, headline, reasons, watch, comment, fieldDefaults) => ({ decision, label, confidence, headline, reasons, watch, comment, fieldDefaults });
 
+const scoreTables = (sc) => [{ title: `Fraud score factors (${sc.model})`, head: ['Factor', 'Points'], rows: [...sc.factors.map((x) => [x[0], String(x[1])]), ['Total score', String(sc.score)]] }, { title: 'AML screening of the payee', head: ['Check', 'Result'], rows: [['Watchlist and mule flags', sc.aml.hit ? sc.aml.flags.join(', ') : 'Clear'], ['Sanctions', 'Clear'], ['Politically exposed person', 'Clear']] }];
 /* ---------- Decision packs: what the person sees before deciding. The AI recommendation is simulated rules over the sample data. */
 const PACKS = {
   fraud: {
-    contain: (run) => ({ facts: [['Case', run.v.c.case_id], ['Customer', run.v.c.customer], ['Product', run.v.c.product], ['Amount', gbp(run.v.c.amount)], ['Priority', run.v.pri]], tables: [], ai: null }),
+    contain: (run) => ({
+      facts: [['Case', run.v.c.case_id], ['Customer', run.v.c.customer], ['Product', run.v.c.product], ['Amount', gbp(run.v.c.amount)], ['Fraud score', `${run.v.sc.score} (${run.v.sc.band})`], ['AML screening', run.v.sc.aml.hit ? `Hit: ${run.v.sc.aml.flags.join(', ')}` : 'Clear'], ['Financial crime', lastAnswer(run, 'fin') ? say(lastAnswer(run, 'fin')) : 'Not needed']],
+      tables: scoreTables(run.v.sc),
+      ai: AI('Contained', 'Contain the loss', run.v.sc.band === 'high' ? 'High' : 'Medium', run.v.ai.rec, run.v.ai.insights, run.v.ai.watch, 'Contained. Card or account flagged and the payee bank warned.'),
+    }),
+    fin: (run) => ({
+      facts: [['Case', run.v.c.case_id], ['Payee', run.v.c.payee], ['Payee account age', `${run.v.sc.age} days`], ['AML flags', run.v.sc.aml.flags.join(', ')], ['Sanctions and PEP', 'Clear']],
+      tables: scoreTables(run.v.sc),
+      ai: AI('Referred', 'Refer to financial crime', 'High', 'Refer the payee account. The flags point to mule activity or impersonation.', run.v.sc.aml.flags.map((f) => `Flag: ${f}.`), ['A referral can lead to a suspicious activity report.', 'Do not tip off the payee.'], 'Referred. AML flags on the payee account.'),
+    }),
     confirm: (run) => ({
-      facts: [['Case', run.v.c.case_id], ['Customer', run.v.c.customer], ['Type', run.v.c.fraud_type.replace('_', ' ')], ['Payee', run.v.c.payee], ['In the customer words', run.v.c.details]],
-      tables: [{ title: 'What to confirm', head: ['Question', 'Why it matters'], rows: [['How did the contact start?', 'Identifies the scam type'], ['Were codes or passwords shared?', 'Affects the reimbursement decision'], ['Was the payee new?', 'New payees carry more risk'], ['Any other payments?', 'Finds further losses']] }], ai: null,
+      facts: [['Case', run.v.c.case_id], ['Customer', run.v.c.customer], ['Type', run.v.c.fraud_type.replace('_', ' ')], ['Payee', run.v.c.payee], ['Fraud score', `${run.v.sc.score} (${run.v.sc.band})`], ['In the customer words', run.v.c.details]],
+      tables: [{ title: 'What to confirm', head: ['Question', 'Why it matters'], rows: [['How did the contact start?', 'Identifies the scam type'], ['Were codes or passwords shared?', 'Affects the reimbursement decision'], ['Was the payee new?', run.v.sc.factors.some((x) => /First payment/.test(x[0])) ? 'The model saw a first payment to this payee' : 'New payees carry more risk'], ['Any other payments?', 'Finds further losses']] }], ai: null,
     }),
     recall: (run) => ({ facts: [['Case', run.v.c.case_id], ['Payee', run.v.c.payee], ['Amount', gbp(run.v.c.amount)], ['Contain step', say(lastAnswer(run, 'contain'), 'n/a')]], tables: [], ai: null }),
     recres: (run) => ({ facts: [['Case', run.v.c.case_id], ['Amount sent', gbp(run.v.c.amount)], ['Recall reference', lastAnswer(run, 'recall')?.values?.reference || 'not recorded']], tables: [], ai: null }),
     chb: (run) => ({ facts: [['Case', run.v.c.case_id], ['Product', run.v.c.product], ['Amount', gbp(run.v.c.amount)]], tables: [], ai: null }),
-    decide: (run) => ({
-      facts: [['Case', run.v.c.case_id], ['Customer', run.v.c.customer], ['Amount', gbp(run.v.c.amount)], ['Route', run.v.route], ['Facts check', say(lastAnswer(run, 'confirm'), 'n/a')], ['Recovered', lastAnswer(run, 'recres') ? `${lastAnswer(run, 'recres').choice}${lastAnswer(run, 'recres').values?.recovered_amount ? `, ${gbp(lastAnswer(run, 'recres').values.recovered_amount)}` : ''}` : 'Not a payment recall']],
-      tables: [{ title: 'Reimbursement tests', head: ['Test', 'Result'], rows: [['Reported promptly', 'Yes'], ['Payment sent after a phone call', 'Yes'], ['Codes or passwords shared', 'No'], ['Signs of first party fraud', 'None found']] }],
-      ai: AI('Reimburse', 'Reimburse in full', 'High', `Reimburse ${gbp(run.v.c.amount)}. The tests point to a genuine scam victim.`, ['The customer reported within a day.', 'The payment followed a call from someone posing as the bank.', 'No codes were shared and no first party fraud signs appear.'], ['A claim of 10,000 or more needs a second approver.', 'Keep the evidence on file.'], 'Reimburse in full. Genuine scam, prompt report, no shared codes.', { approved_amount: String(run.v.c.amount) }),
-    }),
-    senior: (run) => ({ facts: [['Case', run.v.c.case_id], ['Amount', gbp(run.v.c.amount)], ['Decision', say(lastAnswer(run, 'decide'))]], tables: [], ai: null }),
+    decide: (run) => {
+      const scam = run.v.scam;
+      return {
+        facts: [['Case', run.v.c.case_id], ['Customer', run.v.c.customer], ['Amount', gbp(run.v.c.amount)], ['Route', run.v.route], ['Fraud score', `${run.v.sc.score} (${run.v.sc.band})`], ['AML screening', run.v.sc.aml.hit ? `Hit: ${run.v.sc.aml.flags.join(', ')}` : 'Clear'], ['Facts check', say(lastAnswer(run, 'confirm'), 'n/a')], ['Recovered', lastAnswer(run, 'recres') ? `${lastAnswer(run, 'recres').choice}${lastAnswer(run, 'recres').values?.recovered_amount ? `, ${gbp(lastAnswer(run, 'recres').values.recovered_amount)}` : ''}` : 'Not a payment recall']],
+        tables: [...scoreTables(run.v.sc), { title: 'Reimbursement tests', head: ['Test', 'Result'], rows: [['Reported promptly', 'Yes'], [scam ? 'Payment sent after contact from a caller or message' : 'Card not in the possession of the fraudster', 'Yes'], ['Codes or passwords shared', 'No'], ['Signs of first party fraud', 'None found']] }],
+        ai: AI('Reimburse', 'Reimburse in full', run.v.sc.band === 'low' ? 'Medium' : 'High', `Reimburse ${gbp(run.v.c.amount)}. The score and the tests point to a genuine victim.`, [`The fraud score is ${run.v.sc.score}, in the ${run.v.sc.band} band.`, 'The customer reported promptly.', run.v.sc.aml.hit ? 'AML flags on the payee match the reported scam.' : 'No sign of first party fraud.'], [...(run.v.large ? ['A claim of 10,000 or more needs a second approver.'] : []), 'Keep the evidence on file.'], 'Reimburse in full. Genuine victim, prompt report, no shared codes.', { approved_amount: String(run.v.c.amount) }),
+      };
+    },
+    senior: (run) => ({ facts: [['Case', run.v.c.case_id], ['Amount', gbp(run.v.c.amount)], ['Fraud score', `${run.v.sc.score} (${run.v.sc.band})`], ['Decision', say(lastAnswer(run, 'decide'))]], tables: [], ai: null }),
   },
   upsell: {
     mkt: (run) => ({
